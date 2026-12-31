@@ -1,6 +1,6 @@
 /* Real on-device model inference. No remote inference service. */
 const modelIds={tiny:'onnx-community/Qwen2.5-Coder-0.5B-Instruct',balanced:'onnx-community/Qwen2.5-Coder-1.5B-Instruct'};
-let library=null,generator=null,active=null,working=false;
+let library=null,generator=null,active=null,working=false,stopper=null,cancelled=false;
 const report=(type,data={})=>self.postMessage({type,...data});
 let lastProgress=0;
 const progress=p=>{
@@ -13,6 +13,7 @@ const progress=p=>{
 async function runModel(messages,maxTokens,stream=false){
  let streamed='',last=0;
  const options={max_new_tokens:maxTokens,do_sample:false,return_full_text:false};
+ if(stream&&library.InterruptableStoppingCriteria){stopper=new library.InterruptableStoppingCriteria();options.stopping_criteria=stopper;}
  if(stream)options.streamer=new library.TextStreamer(generator.tokenizer,{skip_prompt:true,skip_special_tokens:true,callback_function:chunk=>{
    streamed+=chunk;let now=Date.now();if(now-last>400){last=now;report('generating',{chars:streamed.length,text:streamed.slice(-12000)})}
  }});
@@ -41,19 +42,20 @@ async function load(id,choice){
  };
  try{await tryDevice(useGPU?'webgpu':'wasm')}
  catch(e){if(choice==='auto'&&useGPU){report('progress',{stage:'fallback',device:'wasm',message:'GPU initialization failed · trying CPU. Additional model files may download.'});try{await generator?.dispose()}catch{}generator=null;await tryDevice('wasm')}else throw e}
- report('ready',active);
+ report('ready',{...active,threads:library.env.backends?.onnx?.wasm?.numThreads||1});
 }
 self.onmessage=async({data})=>{
- if(working){report('error',{message:'Model is busy.'});return}working=true;
+ if(data.type==='cancel'){cancelled=true;stopper?.interrupt();return}if(working){report('error',{message:'Model is busy.'});return}working=true;cancelled=false;
  try{
   if(data.type==='load'){if(generator)await generator.dispose();generator=null;active=null;await load(data.id,data.device)}
   else if(data.type==='generate'){
    if(!generator||!active)throw Error('Activate a model first.');
    report('generating',{chars:0,text:''});
-   let text=await runModel(data.messages,Math.min(4096,data.maxTokens||2048),true);
+   let text=await runModel(data.messages,Math.min(3072,data.maxTokens||256),true);
+   if(cancelled){report('cancelled');return}
    if(typeof text!=='string'||!text.trim())throw Error('The model produced no text.');
    report('result',{text});
   }
- }catch(e){report('error',{message:String(e?.message||e).slice(0,900)})}
- finally{working=false}
+ }catch(e){if(cancelled)report('cancelled');else report('error',{message:String(e?.message||e).slice(0,900)})}
+ finally{working=false;stopper=null;cancelled=false}
 };

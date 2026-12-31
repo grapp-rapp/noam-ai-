@@ -3,11 +3,12 @@ const patterns = {
   arena:/\b(arena|surviv(?:al|e)|waves?|drones?|zombies?|shooter|top[- ]?down)\b/i,
   racing:/\b(rac(?:e|er|ing)|driv(?:e|ing)|cars?|tracks?|rally|speedway)\b/i,
   space:/\b(space|spaceships?|starships?|asteroids?|galaxy|spacecraft)\b/i,
+  sports:/\b(football|soccer|sports?|goalkeeper|penalty|pitch)\b/i,
   dungeon:/\b(first[- ]?person|maze|dungeon|labyrinth|exploration|explor(?:e|ing)|3d|rpg|open[- ]?world)\b/i
 };
 const themes={neon:/\b(neon|cyberpunk|futuristic|cyber|sci[- ]?fi)\b/i,forest:/\b(forest|jungle|woods|woodland|green|nature|medieval)\b/i,desert:/\b(desert|sand|dunes?|canyon|wasteland|sunset)\b/i,frost:/\b(frost|ice|icy|snow(?:y)?|winter|arctic|frozen)\b/i};
-const titles={platform:'Crystal Horizon',arena:'Drone Outpost',racing:'Velocity Break',space:'Orbital Drift',dungeon:'Echo Labyrinth'};
-export const labels={platform:'Platform adventure',arena:'Arena survival',racing:'Arcade racing',space:'Space combat',dungeon:'First-person exploration'};
+const titles={platform:'Crystal Horizon',arena:'Drone Outpost',racing:'Velocity Break',space:'Orbital Drift',dungeon:'Echo Labyrinth',sports:'Floodlight League'};
+export const labels={platform:'Platform adventure',arena:'Arena survival',racing:'Arcade racing',space:'Space combat',dungeon:'First-person exploration',sports:'Arcade football'};
 const words={one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10};
 const number=s=>words[s.toLowerCase()]??Number(s);
 const bound=(v,min,max)=>Math.min(max,Math.max(min,v));
@@ -20,8 +21,9 @@ export function parseStarter(prompt,previous){
  if(/\b(first[- ]?person|maze|dungeon|labyrinth)\b/i.test(text))genre='dungeon';
  else if(/\b(space|spaceship|starship|asteroid)\b/i.test(text))genre='space';
  else if(/\b(rac(?:e|er|ing)|cars?|rally)\b/i.test(text))genre='racing';
+ else if(/\b(football|soccer|goalkeeper|penalty)\b/i.test(text))genre='sports';
  else if(/\b(platform(?:er|ing)?|parkour)\b/i.test(text))genre='platform';
- if(!old&&!genre)return {clarification:'Instant builder supports racing, platform adventures, arena survival, space combat and first-person mazes. Choose one of those, or activate AI coder for arbitrary original game code.'};
+ if(!old&&!genre)return {clarification:'Instant builder supports racing, platform adventures, arena survival, space combat, arcade football and first-person mazes. Choose one of those, or activate AI coder for arbitrary original game code.'};
  let spec={...(old||{genre,title:titles[genre],theme:'neon',difficulty:'normal',levels:3,seed:42})};
  if(genre&&genre!==spec.genre){spec.genre=genre;spec.title=titles[genre];changes.push(labels[genre])}
  if(theme&&theme!==spec.theme){spec.theme=theme;changes.push(theme+' theme')}
@@ -78,7 +80,7 @@ export const slug=s=>String(s||'game').toLowerCase().replace(/[^a-z0-9]+/g,'-').
 // The model chooses a compact game specification; the tested original runtime
 // supplies complete game rules, animated rendering, menus, levels and controls.
 export function makeGamePlanPrompt(brief,previous){
- const system='Return ONLY one JSON object. Design an original playable game from the request. Keys: genre (platform, arena, racing, space, dungeon), title (short original name), theme (neon, forest, desert, frost), difficulty (easy, normal, hard), levels (1-8), seed (integer). Select the nearest genre and follow requested theme, difficulty, stages. No markdown. Example: {"genre":"racing","title":"Dust Runner","theme":"desert","difficulty":"normal","levels":3,"seed":42}';
+ const system='Return ONLY one JSON object. Design an original playable game from the request. Keys: genre (platform, arena, racing, space, dungeon, sports), title (short original name), theme (neon, forest, desert, frost), difficulty (easy, normal, hard), levels (1-8), seed (integer). Select the nearest genre and follow requested theme, difficulty, stages. No markdown. Example: {"genre":"racing","title":"Dust Runner","theme":"desert","difficulty":"normal","levels":3,"seed":42}';
  return [{role:'system',content:system},{role:'user',content:(previous?'Current game: '+JSON.stringify(previous)+'\nChange request: ':'Create: ')+String(brief).slice(0,1800)}];
 }
 export function parseGamePlan(text){
@@ -87,7 +89,7 @@ export function parseGamePlan(text){
   if(!Object.hasOwn(labels,s.genre)||!Object.hasOwn(themes,s.theme)||!['easy','normal','hard'].includes(s.difficulty)||typeof s.title!=='string'||!s.title.trim()||!Number.isInteger(s.levels)||s.levels<1||s.levels>8)continue;
   return {genre:s.genre,title:s.title.trim().slice(0,80),theme:s.theme,difficulty:s.difficulty,levels:s.levels,seed:Number.isInteger(s.seed)?s.seed>>>0:42};
  }catch{}}
- throw Error('The model did not return a usable game plan. Try asking for racing, space, platform, arena or a first-person maze, or use Instant.');
+ throw Error('The model did not return a usable game plan. Try asking for racing, space, platform, arena, football or a first-person maze, or use Instant.');
 }
 
 // Local small models sometimes return a partially valid plan. Use their valid

@@ -4,7 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#11151e"><title>RappForge AI — Game Lab</title>
 <meta name="description" content="Build original games from a conversation, edit code and test them in a live workspace.">
-<link rel="stylesheet" href="style.css?v=6">
+<link rel="stylesheet" href="style.css?v=9">
 <link rel="canonical" href="https://rappforge-game-lab.vercel.app/">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" type="image/png" href="/icon-192.png">
@@ -68,20 +68,21 @@
       <div id="welcome" class="welcome">
         <div class="welcome-mark"><span>✦</span></div>
         <h1>What will you build today?</h1>
-        <p>Describe your game. RappForge will create it and open a playable preview.</p><div class="start-choices"><button id="quickAI" class="start-ai"><span>✦</span><div><b>Activate real AI</b><small>Build with your local model</small></div><span>›</span></button><button id="quickInstant" class="start-instant"><span>▷</span><div><b>Start instantly</b><small>Build a game without downloads</small></div><span>›</span></button></div><div class="examples-caption">Try a game</div>
+        <p>Build a playable game right away, refine it with local AI, or ask a question.</p><div class="start-choices"><button id="quickAI" class="start-ai"><span>✦</span><div><b>Activate real AI</b><small>Play first, refine in the background</small></div><span>›</span></button><button id="quickInstant" class="start-instant"><span>▷</span><div><b>Start instantly</b><small>Create games without limits or downloads</small></div><span>›</span></button></div><div class="examples-caption">Try a game</div>
         <div class="suggestions">
           <button data-prompt="Create a neon arcade racer with three levels called Neon Circuit"><span class="s-icon orange">▰</span><b>Neon racer</b><small>Race, dodge and boost</small></button>
           <button data-prompt="Create a forest platform adventure with four stages called Wildlight"><span class="s-icon green">◇</span><b>Forest adventure</b><small>Explore and collect</small></button>
           <button data-prompt="Create a futuristic space combat game with three waves called Starfall"><span class="s-icon blue">✧</span><b>Space combat</b><small>Survive enemy waves</small></button>
+          <button data-prompt="Create an arcade football game with 3 matches called Floodlight League"><span class="s-icon green">⚽</span><b>Arcade football</b><small>Dribble, score and defend</small></button>
           <button data-prompt="Create a first-person icy dungeon exploration game with three levels called Frost Vault"><span class="s-icon purple">⌖</span><b>3D exploration</b><small>First-person maze</small></button>
         </div>
       </div>
       <div id="messages" class="messages" aria-live="polite"></div>
     </div>
     <div class="composer-wrap"><div id="modelBanner" class="model-banner" hidden><div><strong id="modelBannerTitle">Preparing AI</strong><small id="modelBannerText"></small></div><button id="modelBannerCancel" class="outline">Stop setup</button></div><div id="buildProgress" class="progress" hidden><span class="spinner"></span><span id="progressText"></span><button id="cancelBtn">Cancel</button></div>
-      <div id="streamBox" class="stream-box" hidden><small>MODEL OUTPUT · LIVE</small><pre id="streamText"></pre></div><form id="composer" class="composer"><div class="attachment-chip" id="attachmentChip" hidden><span id="attachmentName"></span><button id="clearAttachment" type="button" aria-label="Remove attachment">×</button></div>
+      <div id="refineBanner" class="model-banner refinement" hidden><div><strong>Game refinement</strong><small id="refineMessage"></small></div><div class="refine-actions"><button id="stopRefinement" class="outline">Stop</button><button id="applyRefinement" class="primary" hidden>Apply AI refinement</button></div></div><div id="streamBox" class="stream-box" hidden><small>MODEL OUTPUT · LIVE</small><pre id="streamText"></pre></div><form id="composer" class="composer"><div class="attachment-chip" id="attachmentChip" hidden><span id="attachmentName"></span><button id="clearAttachment" type="button" aria-label="Remove attachment">×</button></div>
         <textarea id="prompt" placeholder="Describe a game, app, website or change…" maxlength="12000" rows="3" aria-label="Describe your game"></textarea>
-        <div class="composer-foot"><button id="attachBtn" type="button" class="icon" aria-label="Attach text or code file" title="Attach text or code file">＋</button><select id="mode" aria-label="Generation mode"><option value="instant">Instant game</option><option value="game">AI game builder</option><option value="ai">Custom code (AI)</option><option value="chat">Ask AI</option></select><span class="enter-help">Enter to build</span><button class="send" id="send" type="submit" title="Build" aria-label="Build">↑</button></div>
+        <div class="composer-foot"><button id="attachBtn" type="button" class="icon" aria-label="Attach text or code file" title="Attach text or code file">＋</button><select id="mode" aria-label="Generation mode"><option value="instant">Instant game</option><option value="game">AI game · fast + refine</option><option value="ai">Custom code (AI)</option><option value="chat">Ask AI</option></select><span class="enter-help">Enter to build</span><button class="send" id="send" type="submit" title="Build" aria-label="Build">↑</button></div>
       </form>
       <div class="footnote" id="footnote">Instant uses built-in game logic. Activate AI for custom code.</div>
     </div>
@@ -107,10 +108,10 @@
   <div class="dialog-top"><div><h2>Choose your engine</h2><p>Code is generated on your device. No paid API key.</p></div><button id="closeSettings" class="icon" aria-label="Close settings">×</button></div>
   <div class="model-options">
     <label class="model-row"><input type="radio" name="model" value="tiny" checked><span><b>Qwen Coder 0.5B</b><small>Small model · about 555–862 MB download</small></span><span class="tag">LIGHT</span></label>
-    <label class="model-row"><input type="radio" name="model" value="balanced"><span><b>Qwen Coder 1.5B</b><small>More capable · 924 MB GGUF Q3</small></span><span class="tag">QUALITY</span></label>
+    <label class="model-row"><input type="radio" name="model" value="balanced"><span><b>Qwen Coder 1.5B</b><small>More capable · 753 MB GGUF Q2 · temporary memory</small></span><span class="tag">QUALITY</span></label>
   </div>
-  <label class="device-label">Compute <select id="device"><option value="auto">Automatic · GPU first</option><option value="wasm" selected>CPU fallback · recommended</option><option value="webgpu">WebGPU only</option></select></label>
-  <div class="model-notice">For Intel Iris Xe, start with the 0.5B CPU model. Downloads and runtime initialization are separate; AI is ready only after an actual inference check. On a slower computer this may take several minutes; leave the tab open. You can close settings and keep using Instant builder during setup.</div><div class="model-meter" id="modelMeter" hidden><div id="modelMeterBar"></div></div>
+  <label class="device-label">Compute <select id="device"><option value="auto" selected>Automatic · GPU first</option><option value="wasm">Multi-core CPU fallback</option><option value="webgpu">WebGPU only</option></select></label>
+  <div class="model-notice">Start with 0.5B on laptops. Automatic tries the GPU, then multi-core CPU. The 1.5B uses temporary memory rather than writing a large private model cache; it may download again after closing the page. Ready means actual text inference passed. Keep building while models initialize.</div><div class="model-meter" id="modelMeter" hidden><div id="modelMeterBar"></div></div>
   <div id="modelStatus" class="model-status" role="status">No coding model loaded. Choose 0.5B CPU first.</div>
   <div class="model-actions"><button id="loadModel" class="primary">Download & activate</button><button id="unloadModel" class="outline">Stop / unload AI</button></div><div class="model-notice" id="modelStorage"></div><button id="clearModels" class="outline">Clear AI downloads</button>
   <div class="model-links"><a href="https://huggingface.co/onnx-community/Qwen2.5-Coder-0.5B-Instruct" target="_blank" rel="noopener noreferrer">Model source ↗</a><a href="https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct-GGUF" target="_blank" rel="noopener noreferrer">1.5B source ↗</a></div>
@@ -152,7 +153,7 @@
  <details class="delete-details"><summary>Delete account</summary><p>Permanently removes this account, cloud projects and its local projects on this browser. Download anything you want to keep first.</p><label>Current password <input id="deletePassword" type="password" autocomplete="current-password"></label><button id="deleteAccount" class="danger-button">Delete my account</button></details>
  <div id="accountStatus" class="model-status" role="status"></div>
 </dialog>
-<script type="module" src="auth-client.mjs?v=6"></script>
+<script type="module" src="auth-client.mjs?v=7"></script>
 <script type="module" src="/install.mjs"></script>
 </body>
 </html>

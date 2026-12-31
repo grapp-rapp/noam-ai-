@@ -20,3 +20,4 @@
 .suggestions button{min-height:64px}.chat-only .composer-wrap{max-width:850px;width:100%;align-self:center}
 .examples-caption{font-size:11px;font-weight:600;text-align:left}
 @media(max-width:600px){.chat-only .welcome{margin:20px auto 0}.chat-only .start-choices{grid-template-columns:1fr}.chat-only .welcome h1{font-size:29px}}
+.refine-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.refinement{border-color:#448a7766;background:#15352d55}.refinement small{max-width:470px}.refinement .primary{white-space:nowrap}

@@ -1,8 +1,12 @@
 {
   "name": "rappforge-game-lab",
-  "version": "4.0.0",
+  "version": "5.0.0",
   "private": true,
   "type": "module",
-  "dependencies": {"@vercel/blob": "3.0.1"},
-  "scripts": {"test": "node test-engine.mjs && node test-publishing.mjs && node test-worker.mjs && node test-auth.mjs"}
+  "dependencies": {
+    "@vercel/blob": "3.0.1"
+  },
+  "scripts": {
+    "test": "node test-engine.mjs && node test-publishing.mjs && node test-worker.mjs && node test-auth.mjs && node test-fast.mjs"
+  }
 }
