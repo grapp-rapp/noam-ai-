@@ -4,7 +4,7 @@ import {makeZip} from './zip.mjs';
 import {getAccount,endAccount} from './auth-client.mjs?v=9';
 import {cloudRequest} from './cloud-client.mjs';
 import {GGUFEngine,clearModelDownloads} from './gguf-engine.mjs?v=11';
-import {fastChoicePrompt,fastChoiceResult,buildInstantPlan,availableRefinement,samePlan} from './fast-plan.mjs?v=10';
+import {fastChoicePrompt,fastChoiceResult,buildInstantPlan,availableRefinement,samePlan} from './fast-plan.mjs?v=12';
 const account=getAccount();
 if(!account)throw Error('Sign in first.');
 const $=id=>document.getElementById(id), MAX=250000, LEGACY_KEY='rappforge-web-v1', KEY='rappforge-web-account-v1:'+account.id;
@@ -106,9 +106,9 @@ function cancelBackground(reason='Background refinement stopped. Your playable g
 }
 function startBackground(job){
  if(!activeModel||!worker||busy||bgJob||!projects.some(p=>p.id===job.projectId&&p.html===job.baseHtml))return false;
- bgJob={...job,started:Date.now(),cancelling:false};waitingRefinement=null;countUsage();refineUI();modelUI();
+ bgJob={...job,started:Date.now(),budget:activeModel.id==='balanced'?150:75,cancelling:false};waitingRefinement=null;countUsage();refineUI();modelUI();
  worker.postMessage({type:'generate',messages:fastChoicePrompt(job.brief,job.base,job.previous),maxTokens:1,choices:job.base?['1','2','3']:['1','2','3','4','5','6']});
- bgTimer=setInterval(()=>{if(!bgJob)return;if(Date.now()-bgJob.started>75000&&!bgJob.cancelling)cancelBackground('AI refinement reached its 75-second background budget. Your complete instant game is still playable.');refineUI()},1000);
+ bgTimer=setInterval(()=>{if(!bgJob)return;if(Date.now()-bgJob.started>bgJob.budget*1000&&!bgJob.cancelling)cancelBackground('AI refinement reached its '+bgJob.budget+'-second background budget. Your complete instant game is still playable.');refineUI()},1000);
  return true
 }
 function syncEngine(){let mode=$('mode').value,ai=mode!=='instant',label=activeModel?(activeModel.id==='tiny'?'Qwen Coder 0.5B':'Qwen Coder 1.5B'):'AI not ready';$('sideEngine').textContent=loading?'AI setup running':ai?label:'Instant builder';$('engineSub').textContent=loading?'You can keep building':ai?(activeModel?activeModel.device.toUpperCase()+' · on this device':'Choose or load a model'):'Ready · no download';$('chatMode').textContent=ai?(activeModel?label+(mode==='chat'?' · chat':' · local inference'):loading?'AI initializing · use Instant while waiting':'AI not loaded'):'Instant builder · no AI';$('topEngine').textContent=loading?'Initializing AI':activeModel?label:'Set up AI';$('modelButton').setAttribute('aria-label',$('topEngine').textContent);$('topLed').style.background=activeModel?'#69d0a7':'#f6b971';$('footnote').textContent=mode==='chat'?'Ask ordinary questions, get explanations or coding help. Local model needed.':mode==='game'?'Play immediately; AI proposes refinements in the background.':ai?'Custom HTML, CSS and JavaScript. Longer code can take minutes.':'Unlimited instant game programming. No model or download required.';$('prompt').placeholder=mode==='chat'?'Ask anything…':'Describe your game, app, website or change…';buttons()}

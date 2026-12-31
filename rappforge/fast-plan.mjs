@@ -38,9 +38,9 @@ function alternatives(brief,base,previous){
  return[base,fresh,tuned];
 }
 export function fastChoicePrompt(brief,base,previous){
- if(!base)return [{role:'system',content:'Choose the closest playable game genre. Reply only 1,2,3,4,5,or 6.'},{role:'user',content:'1 platform; 2 survival; 3 racing; 4 space combat; 5 first-person exploration; 6 football. Request: '+String(brief).slice(0,240)}];
+ if(!base)return [{role:'user',content:'Choose 1 platform, 2 survival, 3 race, 4 space, 5 maze, 6 football: '+String(brief).slice(0,120)}];
  const choices=alternatives(brief,base,previous);
- return [{role:'system',content:'Choose the best game variant for the request. Reply ONLY 1, 2 or 3.'},{role:'user',content:`${base.genre}, ${base.theme}, ${base.levels} stages. 1 original layout; 2 fresh layout; 3 fresh layout, ${choices[2].difficulty} difficulty. Request: ${String(brief).slice(0,220)}`}];
+ return [{role:'user',content:`${base.theme} ${base.genre}, ${base.levels} stages: choose 1 original map, 2 new map, 3 new ${choices[2].difficulty} map.`}];
 }
 export function fastChoiceResult(output,brief,base,previous=null){
  const match=String(output).trim().match(/^(?:option\s*)?([1-6])(?:[.\s!:)\n]|$)/i);
