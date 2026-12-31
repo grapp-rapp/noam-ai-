@@ -13,7 +13,7 @@ function setMode(next){if(authBusy)return;mode=next;let signup=next==='signup';$
 async function enter(user){
  if(entered)return;entered=true;account=user;
  $('authPage').hidden=true;$('appShell').hidden=false;
- try{await import('./app.js?v=6')}catch{entered=false;$('appShell').hidden=true;$('authPage').hidden=false;$('authCard').hidden=false;$('authLoading').hidden=true;status('The workspace could not start. Refresh the page and try again.')}
+ try{await import('./app.js?v=7')}catch{entered=false;$('appShell').hidden=true;$('authPage').hidden=false;$('authCard').hidden=false;$('authLoading').hidden=true;status('The workspace could not start. Refresh the page and try again.')}
 }
 export async function endAccount(action='logout',password='',onSuccess=()=>{}){
  await request({action,...(action==='delete'?{password}:{})});onSuccess();$('appShell').hidden=true;location.reload();
