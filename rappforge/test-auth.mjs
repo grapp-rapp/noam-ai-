@@ -26,3 +26,6 @@ assert.equal((await get(other)).data.revision,rev);
 assert.equal((await post('logout',{},cookie)).status,200);assert.equal((await get(cookie)).status,401);
 assert.equal((await post('delete',{password:pass},other)).status,200);assert.equal((await get(other)).status,401);assert.ok(!records.has('workspace/v1/'+first+'.json'));
 console.log('PASS: signup, session, wrong password, duplicate, CSRF, private workspace, cross-device read, conflict protection, logout, account deletion');
+const {allowedOrigin}=await import('./server/origin.mjs');
+assert.equal(allowedOrigin({host:'rappforge-game-lab-gershon-rapp-s-projects.vercel.app'}),'https://rappforge-game-lab-gershon-rapp-s-projects.vercel.app');
+assert.equal(allowedOrigin({host:'attacker.example'}),'https://rappforge-game-lab.vercel.app');
