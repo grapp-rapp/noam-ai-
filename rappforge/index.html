@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#11151e"><title>RappForge · Game Lab</title>
+<meta name="description" content="Build original games from a conversation, edit code and test them in a live workspace.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app">
+<aside class="sidebar" id="sidebar">
+  <a class="brand" href="./" aria-label="RappForge home"><span class="mark">R<span>ƒ</span></span><span>RappForge<small>GAME LAB</small></span></a>
+  <button class="new" id="newProject"><span>＋</span> New project</button>
+  <div class="side-label">WORKSPACE</div>
+  <button class="side-option active" id="workspaceNav">▤ <span>Projects</span></button>
+  <div id="projectList" class="project-list"></div>
+  <div class="side-bottom">
+    <button class="side-option" id="importBtn">↑ <span>Import HTML</span></button>
+    <button class="side-option" id="settingsBtn">⚙ <span>AI settings</span></button>
+    <div class="engine-card"><i id="engineDot"></i><span><b id="sideEngine">Instant builder</b><small id="engineSub">Ready · no download</small></span></div>
+  </div>
+</aside>
+<main>
+<header class="topbar">
+  <div class="top-left"><button id="mobileNav" aria-label="Toggle projects" class="icon mobile">☰</button><span class="crumb">Workspace</span><span class="slash">/</span><b id="projectTitle">Untitled project</b></div>
+  <div class="top-right"><span class="save-status" id="saveStatus">Saved locally</span><button id="modelButton" class="outline"><span class="tiny-led" id="topLed"></span><span id="topEngine">Set up AI</span></button><button id="exportBtn" class="primary" disabled>↓ Export game</button></div>
+</header>
+<div class="work">
+  <section class="conversation" aria-label="Build conversation">
+    <div class="chat-head"><div class="chat-name"><span class="spark">✦</span><div><b>Build assistant</b><small id="chatMode">Instant builder · no AI</small></div></div><button class="icon" id="clearThread" title="New conversation" aria-label="Clear conversation">↺</button></div>
+    <div class="scroll" id="chatScroll">
+      <div id="welcome" class="welcome">
+        <div class="welcome-mark"><span>✦</span></div>
+        <h1>What should we build?</h1>
+        <p>Start with a game idea, then refine it in the live workspace.</p>
+        <div class="suggestions">
+          <button data-prompt="Create a neon arcade racer with three levels called Neon Circuit"><span class="s-icon orange">▰</span><b>Neon racer</b><small>Race, dodge and boost</small></button>
+          <button data-prompt="Create a forest platform adventure with four stages called Wildlight"><span class="s-icon green">◇</span><b>Forest adventure</b><small>Explore and collect</small></button>
+          <button data-prompt="Create a futuristic space combat game with three waves called Starfall"><span class="s-icon blue">✧</span><b>Space combat</b><small>Survive enemy waves</small></button>
+          <button data-prompt="Create a first-person icy dungeon exploration game with three levels called Frost Vault"><span class="s-icon purple">⌖</span><b>3D exploration</b><small>First-person maze</small></button>
+        </div>
+      </div>
+      <div id="messages" class="messages" aria-live="polite"></div>
+    </div>
+    <div class="composer-wrap"><div id="buildProgress" class="progress" hidden><span class="spinner"></span><span id="progressText"></span><button id="cancelBtn">Cancel</button></div>
+      <form id="composer" class="composer">
+        <textarea id="prompt" placeholder="Build a game, or ask for a change…" maxlength="12000" rows="3" aria-label="Describe your game"></textarea>
+        <div class="composer-foot"><select id="mode" aria-label="Generation mode"><option value="instant">Instant builder</option><option value="ai">AI coder</option></select><span class="enter-help">Enter to build</span><button class="send" id="send" type="submit" title="Build" aria-label="Build">↑</button></div>
+      </form>
+      <div class="footnote" id="footnote">Instant uses built-in game logic. Activate AI for custom code.</div>
+    </div>
+  </section>
+  <section class="studio" aria-label="Game workspace">
+    <div class="studio-head"><div class="view-tabs"><button data-view="preview" class="selected">▶ Preview</button><button data-view="code">⌘ Code</button><button data-view="console">▤ Console <span id="errorCount"></span></button></div>
+      <div class="studio-actions"><button class="icon" id="undo" title="Restore previous version" aria-label="Undo" disabled>↶</button><button class="icon" id="play" title="Run game" aria-label="Run game" disabled>▷</button><button class="icon" id="fullscreen" title="Full screen" aria-label="Full screen" disabled>⛶</button></div></div>
+    <div class="studio-area">
+      <div class="preview-tab" id="previewTab">
+        <div class="empty" id="empty"><div class="preview-demo"><div class="demo-bar"><i></i><i></i><i></i><span>GAME PREVIEW</span></div><div class="demo-world"><div class="moon"></div><div class="mountain m1"></div><div class="mountain m2"></div><div class="road"></div><div class="car"><i></i><i></i></div><div class="demo-scanner"></div><span class="demo-label">READY TO RENDER</span></div></div><h2>Your next game starts here.</h2><p>Send a prompt and a playable preview will appear.</p></div>
+        <iframe id="preview" title="Sandboxed game preview" sandbox="allow-scripts" referrerpolicy="no-referrer" hidden></iframe>
+      </div>
+      <div class="editor-tab" id="codeTab" hidden><div class="editor-head"><span><i></i> index.html</span><button id="copyCode" class="outline" disabled>Copy code</button></div><textarea id="source" spellcheck="false" placeholder="Generated game source appears here…" aria-label="Game code editor"></textarea></div>
+      <div class="console-tab" id="consoleTab" hidden><pre id="consoleOutput">Run a game to inspect errors.</pre><button id="repair" class="outline" disabled>Ask AI to repair errors</button></div>
+    </div>
+    <footer class="studio-footer"><span id="fileStatus">No game yet</span><span><i class="status-dot"></i> Browser sandbox</span></footer>
+  </section>
+</div>
+</main>
+</div>
+<input type="file" id="importInput" accept=".html,.htm,text/html" hidden>
+<dialog id="settings">
+  <div class="dialog-top"><div><h2>Choose your engine</h2><p>Code is generated on your device. No paid API key.</p></div><button id="closeSettings" class="icon" aria-label="Close settings">×</button></div>
+  <div class="model-options">
+    <label class="model-row"><input type="radio" name="model" value="tiny" checked><span><b>Qwen Coder 0.5B</b><small>Small model · about 555–862 MB download</small></span><span class="tag">LIGHT</span></label>
+    <label class="model-row"><input type="radio" name="model" value="balanced"><span><b>Qwen Coder 1.5B</b><small>More capable · about 1.34–1.92 GB download</small></span><span class="tag">QUALITY</span></label>
+  </div>
+  <label class="device-label">Compute <select id="device"><option value="auto">Automatic · GPU first</option><option value="wasm">CPU fallback</option><option value="webgpu">WebGPU only</option></select></label>
+  <div class="model-notice">Models download once from Hugging Face and may be cached by your browser. If downloads are blocked, use Instant builder or the Windows offline edition. Small models can make mistakes.</div>
+  <div id="modelStatus" class="model-status" role="status">No coding model loaded.</div>
+  <div class="model-actions"><button id="loadModel" class="primary">Download & activate</button><button id="unloadModel" class="outline">Unload AI</button></div>
+  <div class="model-links"><a href="https://huggingface.co/onnx-community/Qwen2.5-Coder-0.5B-Instruct" target="_blank" rel="noopener noreferrer">Model source ↗</a><a href="https://huggingface.co/onnx-community/Qwen2.5-Coder-1.5B-Instruct" target="_blank" rel="noopener noreferrer">1.5B source ↗</a></div>
+</dialog>
+<script type="module" src="app.js"></script>
+</body>
+</html>

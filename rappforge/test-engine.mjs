@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import {readFileSync as read} from 'node:fs';
+import {parseStarter,compileStarter,extractHTML,buildPreview,makePrompt} from './engine.mjs';
+let s=parseStarter('Create a neon racing game with three stages called Neon Circuit').spec;
+assert.equal(s.genre,'racing');assert.equal(s.levels,3);assert.equal(s.title,'Neon Circuit');
+let rev=parseStarter('make it harder and add two levels',s).spec;assert.equal(rev.difficulty,'hard');assert.equal(rev.levels,5);
+let space=parseStarter('space combat with 2 waves').spec;assert.equal(space.genre,'space');
+let dungeon=parseStarter('first-person icy dungeon with three levels').spec;assert.equal(dungeon.genre,'dungeon');assert.equal(dungeon.theme,'frost');
+assert.ok(parseStarter('build a spreadsheet').clarification);
+let h=compileStarter(read('starter-shell.txt','utf8'),read('starter-runtime.js','utf8'),s);assert.ok(h.includes('RFGame(RF_SPEC)'));assert.ok(!h.includes('__RF_RUNTIME__'));
+assert.equal(extractHTML('Here:\n<html><script>1+1</script></html>\nGood'),'<html><script>1+1</script></html>');
+assert.throws(()=>extractHTML('<html><script>not closed'));
+assert.ok(buildPreview(h,'test').includes('Content-Security-Policy'));assert.ok(buildPreview(h,'test').includes('rfPreview'));
+assert.throws(()=>makePrompt('fix it','a'.repeat(14000)));assert.equal(makePrompt('create','').length,2);
+console.log('PASS: genres, follow-up changes, compilation, model source validation, preview injection, prompt context limit');
