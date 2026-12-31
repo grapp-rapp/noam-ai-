@@ -26,3 +26,28 @@ export function buildInstantPlan(brief,previous){
 }
 export const samePlan=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 export function availableRefinement(job,project){return !!job&&!!project&&job.projectId===project.id&&job.baseHtml===project.html&&!!job.spec}
+
+// Ultra-fast selection mode: the model chooses one genuinely different,
+// prevalidated game design (only 1–4 generated tokens on slow CPUs).
+const genreOptions=['platform','arena','racing','space','dungeon','sports'];
+function alternatives(brief,base,previous){
+ if(!base)return [];
+ const fresh={...base,seed:(Math.imul(base.seed,1664525)+1013904223)>>>0};
+ const canTune=!previous&&!/\b(hard|easy|normal|medium|harder|easier|difficult|challenging|beginner|expert)\b/i.test(brief);
+ const tuned={...fresh,difficulty:canTune?(base.difficulty==='hard'?'normal':'hard'):base.difficulty};
+ return[base,fresh,tuned];
+}
+export function fastChoicePrompt(brief,base,previous){
+ if(!base)return [{role:'system',content:'Choose the closest playable game genre. Reply only 1,2,3,4,5,or 6.'},{role:'user',content:'1 platform; 2 survival; 3 racing; 4 space combat; 5 first-person exploration; 6 football. Request: '+String(brief).slice(0,240)}];
+ const choices=alternatives(brief,base,previous);
+ return [{role:'system',content:'Choose the best game variant for the request. Reply ONLY 1, 2 or 3.'},{role:'user',content:`${base.genre}, ${base.theme}, ${base.levels} stages. 1 original layout; 2 fresh layout; 3 fresh layout, ${choices[2].difficulty} difficulty. Request: ${String(brief).slice(0,220)}`}];
+}
+export function fastChoiceResult(output,brief,base,previous=null){
+ const match=String(output).trim().match(/^(?:option\s*)?([1-6])(?:[.\s!:)\n]|$)/i);
+ if(!match)return fastPlanResult(output,brief,base,previous);
+ const n=Number(match[1]);
+ if(base){let spec=alternatives(brief,base,previous)[n-1];if(!spec)return {spec:base,source:'instant'};return {spec,source:n===1?'confirmed':'assisted'}}
+ let genre=genreOptions[n-1],s=parseStarter('Create a '+labels[genre]+' game. '+String(brief).slice(0,11000),null).spec;
+ if(!s)throw Error('AI did not choose a supported genre.');
+ return {spec:s,source:'assisted'};
+}

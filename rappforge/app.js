@@ -1,14 +1,14 @@
 import {parseStarter,compileStarter,extractHTML,makePrompt,buildPreview,labels,slug,makeGamePlanPrompt,resolveGamePlan} from './engine.mjs?v=9';
 import {publishGitHub,publishVercel} from './publishing.mjs';
 import {makeZip} from './zip.mjs';
-import {getAccount,endAccount} from './auth-client.mjs?v=7';
+import {getAccount,endAccount} from './auth-client.mjs?v=8';
 import {cloudRequest} from './cloud-client.mjs';
-import {GGUFEngine,clearModelDownloads} from './gguf-engine.mjs?v=9';
-import {fastPlanPrompt,fastPlanResult,buildInstantPlan,availableRefinement,samePlan} from './fast-plan.mjs?v=9';
+import {GGUFEngine,clearModelDownloads} from './gguf-engine.mjs?v=10';
+import {fastChoicePrompt,fastChoiceResult,buildInstantPlan,availableRefinement,samePlan} from './fast-plan.mjs?v=10';
 const account=getAccount();
 if(!account)throw Error('Sign in first.');
 const $=id=>document.getElementById(id), MAX=250000, LEGACY_KEY='rappforge-web-v1', KEY='rappforge-web-account-v1:'+account.id;
-let legacyImported=false,revision=null,dirty=false,cloudReady=false,cloudTimer=null,syncing=false,cloudConflict=false,accountDeleted=false,change=0;
+let legacyImported=false,revision=null,dirty=false,cloudReady=false,cloudTimer=null,syncing=false,cloudConflict=false,accountDeleted=false,change=0,lastCloudText=null,cloudRetries=0;
 const uid=()=>crypto.randomUUID?crypto.randomUUID():Math.random().toString(36).slice(2)+Date.now();
 const USAGE=KEY+':usage';function countUsage(){try{localStorage.setItem(USAGE,String(Math.min(999999999,(Number(localStorage.getItem(USAGE))||0)+1)))}catch{}}
 let projects=[],currentId=null,activeModel=null,worker=null,busy=false,loading=false,operation=null,token='',errors=[],view='preview',starterPromise=null,epoch=0,saveTimer=null,progressStart=0;
@@ -23,12 +23,26 @@ function snapshotWorkspace(){return {projects:projects.map(({editing,...p})=>p),
 function persist(){clearTimeout(saveTimer);if(accountDeleted)return;try{localStorage.setItem(KEY,JSON.stringify({...snapshotWorkspace(),revision,dirty}));}catch{$('saveStatus').textContent='Local storage full · export your game';return}if(!cloudReady)$('saveStatus').textContent='Saved locally';}
 function save(){dirty=true;change++;clearTimeout(saveTimer);$('saveStatus').textContent='Saving…';saveTimer=setTimeout(persist,160);queueCloud()}
 function queueCloud(){clearTimeout(cloudTimer);if(cloudReady&&!cloudConflict)cloudTimer=setTimeout(syncCloud,2200)}
-async function syncCloud(){if(!dirty||!cloudReady||syncing||cloudConflict||accountDeleted)return;syncing=true;const pending=change;let data=snapshotWorkspace();
- try{const result=await cloudRequest('PUT',{workspace:data,revision});revision=result.revision;dirty=change!==pending;persist();$('saveStatus').textContent=dirty?'Saving…':'Synced to cloud'}
- catch(e){if(e.status===409){cloudConflict=true;$('saveStatus').textContent='Sync conflict · resolve in Account'}else{$('saveStatus').textContent='Local copy · cloud sync failed'}persist()}
- finally{syncing=false;if(dirty&&change!==pending&&!cloudConflict)queueCloud()}
+async function syncCloud(){
+ if(!dirty||!cloudReady||syncing||cloudConflict||accountDeleted)return;
+ syncing=true;const pending=change,data=snapshotWorkspace(),sent=JSON.stringify(data);let retry=false;
+ try{const result=await cloudRequest('PUT',{workspace:data,revision});revision=result.revision;lastCloudText=sent;cloudRetries=0;dirty=change!==pending;persist();$('saveStatus').textContent=dirty?'Saving…':'Synced to cloud'}
+ catch(e){
+  if(e.status===409){
+   // Treat only a provably identical saved state as a benign retry; never
+   // overwrite a different device's data without explicit user approval.
+   let remote=e.data?.workspace!==undefined?e.data:null;
+   if(!remote)try{remote=await cloudRequest()}catch{}
+   let remoteText=remote?.workspace?JSON.stringify(remote.workspace):null;
+   if(remote&&remoteText===sent){revision=remote.revision;lastCloudText=sent;dirty=change!==pending;cloudRetries=0;$('saveStatus').textContent=dirty?'Saving…':'Synced to cloud'}
+   else if(remote&&remoteText===lastCloudText&&cloudRetries<3){revision=remote.revision;cloudRetries++;retry=true;$('saveStatus').textContent='Saved locally · syncing again…'}
+   else{cloudConflict=true;$('saveStatus').textContent='Sync conflict · resolve in Account'}
+  }else{$('saveStatus').textContent='Local copy · cloud sync failed'}
+  persist()
+ }finally{syncing=false;if(retry){clearTimeout(cloudTimer);cloudTimer=setTimeout(syncCloud,2000*cloudRetries)}else if(dirty&&change!==pending&&!cloudConflict)queueCloud()}
 }
 async function initCloud(){try{let data=await cloudRequest();
+ lastCloudText=data.workspace?JSON.stringify(data.workspace):null;
  if(data.workspace){if(dirty&&revision!==data.revision){cloudConflict=true;$('saveStatus').textContent='Sync conflict · resolve in Account'}else if(!dirty){applyWorkspace(data.workspace);revision=data.revision;renderProject();persist();$('saveStatus').textContent='Synced to cloud'}}
  else if(!dirty){revision=null;dirty=true}
  cloudReady=true;if(!cloudConflict){if(dirty)queueCloud();else $('saveStatus').textContent='Synced to cloud'}
@@ -36,7 +50,7 @@ async function initCloud(){try{let data=await cloudRequest();
  updateLegacyButton()
 }
 async function resolveCloud(){if(busy||syncing)return;try{const data=await cloudRequest();if(dirty&&data.revision!==revision){const take=confirm('A different cloud version exists. OK: load cloud version (your current local changes will be discarded). Cancel: keep your local version.');if(take){applyWorkspace(data.workspace);dirty=false;renderProject()}else if(!confirm('Replace the cloud workspace with this local copy? Other devices will get this version.'))return;}else if(!dirty&&data.workspace){applyWorkspace(data.workspace);renderProject()}
- revision=data.revision;cloudReady=true;cloudConflict=false;persist();if(dirty)await syncCloud();else $('saveStatus').textContent='Synced to cloud';$('accountStatus').textContent='Cloud status refreshed.';updateLegacyButton()
+ revision=data.revision;lastCloudText=data.workspace?JSON.stringify(data.workspace):null;cloudReady=true;cloudConflict=false;cloudRetries=0;persist();if(dirty)await syncCloud();else $('saveStatus').textContent='Synced to cloud';$('accountStatus').textContent=cloudConflict?'A cloud conflict is still present. Keep your local copy and retry later.':'Cloud status refreshed.';updateLegacyButton()
  }catch(e){$('accountStatus').textContent=e.message}}
 function updateLegacyButton(){try{$('legacyImport').hidden=legacyImported||!JSON.parse(localStorage.getItem(LEGACY_KEY)||'null')?.projects?.some(p=>usable(p)&&(p.html||p.messages?.length))}catch{$('legacyImport').hidden=true}}
 function importLegacy(){if(busy)return;try{const old=JSON.parse(localStorage.getItem(LEGACY_KEY)||'null')?.projects?.filter(p=>usable(p)&&(p.html||p.messages?.length))||[];if(!old.length)return;if(!confirm('Copy old projects from this browser into your signed-in account? The original local copy will remain.'))return;if(projects.length===1&&!current().html&&!current().messages.length)projects=[];const items=old.slice(0,12-projects.length).map(p=>({...p,id:uid()}));if(!items.length)return alert('Export and remove an existing project first.');projects.unshift(...items);currentId=items[0].id;legacyImported=true;renderProject();updateLegacyButton();save()}catch(e){alert(e.message)}}
@@ -93,11 +107,11 @@ function cancelBackground(reason='Background refinement stopped. Your playable g
 function startBackground(job){
  if(!activeModel||!worker||busy||bgJob||!projects.some(p=>p.id===job.projectId&&p.html===job.baseHtml))return false;
  bgJob={...job,started:Date.now(),cancelling:false};waitingRefinement=null;countUsage();refineUI();modelUI();
- worker.postMessage({type:'generate',messages:fastPlanPrompt(job.brief,job.base,job.previous),maxTokens:job.base?72:110});
- bgTimer=setInterval(()=>{if(!bgJob)return;if(Date.now()-bgJob.started>60000&&!bgJob.cancelling)cancelBackground('AI refinement reached its 60-second background budget. Your complete instant game is still playable.');refineUI()},1000);
+ worker.postMessage({type:'generate',messages:fastChoicePrompt(job.brief,job.base,job.previous),maxTokens:4});
+ bgTimer=setInterval(()=>{if(!bgJob)return;if(Date.now()-bgJob.started>75000&&!bgJob.cancelling)cancelBackground('AI refinement reached its 75-second background budget. Your complete instant game is still playable.');refineUI()},1000);
  return true
 }
-function syncEngine(){let mode=$('mode').value,ai=mode!=='instant',label=activeModel?(activeModel.id==='tiny'?'Qwen Coder 0.5B':'Qwen Coder 1.5B'):'AI not ready';$('sideEngine').textContent=loading?'AI setup running':ai?label:'Instant builder';$('engineSub').textContent=loading?'You can keep building':ai?(activeModel?activeModel.device.toUpperCase()+' · on this device':'Choose or load a model'):'Ready · no download';$('chatMode').textContent=ai?(activeModel?label+(mode==='chat'?' · chat':' · local inference'):loading?'AI initializing · use Instant while waiting':'AI not loaded'):'Instant builder · no AI';$('topEngine').textContent=loading?'Initializing AI':activeModel?label:'Set up AI';$('topLed').style.background=activeModel?'#69d0a7':'#f6b971';$('footnote').textContent=mode==='chat'?'Ask ordinary questions, get explanations or coding help. Local model needed.':mode==='game'?'Play immediately; AI proposes refinements in the background.':ai?'Custom HTML, CSS and JavaScript. Longer code can take minutes.':'Unlimited instant game programming. No model or download required.';$('prompt').placeholder=mode==='chat'?'Ask anything…':'Describe your game, app, website or change…';buttons()}
+function syncEngine(){let mode=$('mode').value,ai=mode!=='instant',label=activeModel?(activeModel.id==='tiny'?'Qwen Coder 0.5B':'Qwen Coder 1.5B'):'AI not ready';$('sideEngine').textContent=loading?'AI setup running':ai?label:'Instant builder';$('engineSub').textContent=loading?'You can keep building':ai?(activeModel?activeModel.device.toUpperCase()+' · on this device':'Choose or load a model'):'Ready · no download';$('chatMode').textContent=ai?(activeModel?label+(mode==='chat'?' · chat':' · local inference'):loading?'AI initializing · use Instant while waiting':'AI not loaded'):'Instant builder · no AI';$('topEngine').textContent=loading?'Initializing AI':activeModel?label:'Set up AI';$('modelButton').setAttribute('aria-label',$('topEngine').textContent);$('topLed').style.background=activeModel?'#69d0a7':'#f6b971';$('footnote').textContent=mode==='chat'?'Ask ordinary questions, get explanations or coding help. Local model needed.':mode==='game'?'Play immediately; AI proposes refinements in the background.':ai?'Custom HTML, CSS and JavaScript. Longer code can take minutes.':'Unlimited instant game programming. No model or download required.';$('prompt').placeholder=mode==='chat'?'Ask anything…':'Describe your game, app, website or change…';buttons()}
 async function storageInfo(){try{let {quota,usage}=await navigator.storage.estimate();$('modelStorage').textContent='Browser storage estimate: '+(usage/1e9).toFixed(2)+' GB used · '+(Math.max(0,quota-usage)/1e9).toFixed(2)+' GB available.'}catch{$('modelStorage').textContent='Browser storage estimate unavailable.'}}
 function settings(){if(!$('settings').open)$('settings').showModal();storageInfo()}
 let clearingModels=false;
@@ -120,9 +134,9 @@ function createWorker(){const workerEpoch=++epoch;worker=loadId==='balanced'?new
   const job=bgJob;try{if(!job.cancelling){
    const target=projects.find(p=>p.id===job.projectId);
    if(!target||target.html!==job.baseHtml)noteToProject(job.projectId,'AI refinement completed, but a newer edit exists. Your latest game is preserved.','AI GAME BUILDER');
-   else{const plan=fastPlanResult(data.text,job.brief,job.base,job.previous);
+   else{const plan=fastChoiceResult(data.text,job.brief,job.base,job.previous);
     if(plan.source==='instant')noteToProject(job.projectId,'The AI returned an invalid plan. Your instant game is kept.','AI GAME BUILDER');
-    else if(samePlan(job.base,plan.spec))noteToProject(job.projectId,'AI reviewed the design. Your current game already matches the brief; no changes are necessary.','AI GAME BUILDER');
+    else if(samePlan(job.base,plan.spec))noteToProject(job.projectId,'AI chose the original game design. Your current game already matches the brief.','AI GAME BUILDER');
     else{pendingRefinement={projectId:job.projectId,baseHtml:job.baseHtml,spec:plan.spec};noteToProject(job.projectId,'AI refinement is ready: '+plan.spec.title+' · '+labels[plan.spec.genre]+' · '+plan.spec.theme+' · '+plan.spec.difficulty+'. Click Apply AI refinement above the composer when ready.','AI GAME BUILDER')}
    }
   }}catch(e){noteToProject(job.projectId,'AI refinement was not usable. Your game remains playable. '+e.message,'AI GAME BUILDER')}finally{finishBackground()}break;
@@ -169,7 +183,8 @@ async function build(text){
   let messages,maxTokens;
   if(mode==='chat'){
    const detailed=/\b(explain in detail|detailed|step by step|comprehensive)\b/i.test(brief);
-   messages=[{role:'system',content:'You are RappForge, a helpful general-purpose assistant. Answer everyday, factual, creative and technical questions concisely. Be honest about uncertainty; you cannot browse or execute programs. Respond to the question, not as a game builder.'},...p.messages.slice(-5,-1).map(m=>({role:m.role,content:String(m.text).slice(0,450)})),{role:'user',content:brief.slice(0,1600)}];maxTokens=detailed?384:200;
+   const history=[];let older=p.messages.slice(0,-1);for(let i=Math.max(1,older.length-8);i<older.length;i++)if(older[i].label==='AI CHAT · LOCAL'&&older[i-1].role==='user')history.push({role:'user',content:String(older[i-1].text).slice(0,300)},{role:'assistant',content:String(older[i].text).slice(0,400)});
+   messages=[{role:'system',content:'You are a helpful general assistant. Answer everyday questions clearly and briefly. Be honest about uncertainty. You cannot browse or execute programs.'},...history.slice(-4),{role:'user',content:brief.slice(0,1600)}];maxTokens=/\b(reply|answer|respond) (?:with )?(?:only|just)\b/i.test(brief)?12:detailed?384:160;
   }else{
    let ctx=p.spec?null:p.html,request=brief;
    if(p.spec&&p.html)request+='\nExisting game: '+JSON.stringify(p.spec);

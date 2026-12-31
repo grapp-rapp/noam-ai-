@@ -41,7 +41,11 @@ export class GGUFEngine {
     if(!this.runtime)throw Error('Activate a model first.');
     let text='',last=0;this.controller=new AbortController();
     this.emit('generating',{chars:0,text:''});
-    const stream=await this.runtime.createChatCompletion({messages:data.messages,max_tokens:Math.min(1536,data.maxTokens||256),temperature:0.1,stream:true,abortSignal:this.controller.signal});
+    const maxTokens=Math.min(1536,data.maxTokens||256);
+    // A short design choice behaves exactly like the proven non-streaming
+    // self-test, avoiding streaming overhead on compact CPUs.
+    if(maxTokens<=12){const answer=await this.runtime.createChatCompletion({messages:data.messages,max_tokens:maxTokens,temperature:0,stream:false,abortSignal:this.controller.signal});if(this.controller.signal.aborted){this.emit('cancelled');return}text=answer?.choices?.[0]?.message?.content;if(!text?.trim())throw Error('No text generated.');this.emit('result',{text});return}
+    const stream=await this.runtime.createChatCompletion({messages:data.messages,max_tokens:maxTokens,temperature:0.1,stream:true,abortSignal:this.controller.signal});
     for await(const event of stream){if(this.closed||this.controller.signal.aborted)break;const content=event?.choices?.[0]?.delta?.content;if(typeof content==='string')text+=content;let now=Date.now();if(now-last>250){last=now;this.emit('generating',{chars:text.length,text:text.slice(-12000)})}}
     if(!this.closed){if(this.controller.signal.aborted){this.emit('cancelled');return}if(!text.trim())throw Error('No text generated.');this.emit('result',{text})}
    }
