@@ -52,7 +52,7 @@
   </section>
   <section class="studio" aria-label="Game workspace">
     <div class="studio-head"><div class="view-tabs"><button data-view="preview" class="selected">▶ Preview</button><button data-view="code">⌘ Code</button><button data-view="console">▤ Console <span id="errorCount"></span></button></div>
-      <div class="studio-actions"><button class="icon" id="undo" title="Restore previous version" aria-label="Undo" disabled>↶</button><button class="icon" id="play" title="Run game" aria-label="Run game" disabled>▷</button><button class="icon" id="fullscreen" title="Full screen" aria-label="Full screen" disabled>⛶</button></div></div>
+      <div class="studio-actions"><a id="openGame" class="icon" title="Open game in new tab" aria-label="Open game in new tab" target="_blank" rel="noopener" hidden>↗</a><button class="icon" id="undo" title="Restore previous version" aria-label="Undo" disabled>↶</button><button class="icon" id="play" title="Run game" aria-label="Run game" disabled>▷</button><button class="icon" id="fullscreen" title="Full screen" aria-label="Full screen" disabled>⛶</button></div></div>
     <div class="studio-area">
       <div class="preview-tab" id="previewTab">
         <div class="empty" id="empty"><div class="preview-demo"><div class="demo-bar"><i></i><i></i><i></i><span>GAME PREVIEW</span></div><div class="demo-world"><div class="moon"></div><div class="mountain m1"></div><div class="mountain m2"></div><div class="road"></div><div class="car"><i></i><i></i></div><div class="demo-scanner"></div><span class="demo-label">READY TO RENDER</span></div></div><h2>Your next game starts here.</h2><p>Send a prompt and a playable preview will appear.</p></div>
@@ -61,7 +61,7 @@
       <div class="editor-tab" id="codeTab" hidden><div class="editor-head"><span><i></i> index.html</span><button id="copyCode" class="outline" disabled>Copy code</button></div><textarea id="source" spellcheck="false" placeholder="Generated game source appears here…" aria-label="Game code editor"></textarea></div>
       <div class="console-tab" id="consoleTab" hidden><pre id="consoleOutput">Run a game to inspect errors.</pre><button id="repair" class="outline" disabled>Ask AI to repair errors</button></div>
     </div>
-    <footer class="studio-footer"><span id="fileStatus">No game yet</span><span><i class="status-dot"></i> Browser sandbox</span></footer>
+    <footer class="studio-footer"><span id="fileStatus">No game yet</span><span><i class="status-dot"></i> <span id="previewStatus">Browser sandbox</span></span></footer>
   </section>
 </div>
 </main>
