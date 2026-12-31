@@ -42,6 +42,13 @@ export class GGUFEngine {
     let text='',last=0;this.controller=new AbortController();
     this.emit('generating',{chars:0,text:''});
     const maxTokens=Math.min(1536,data.maxTokens||256);
+    if(data.choices?.length){
+     const bias=[];for(let c of data.choices){for(let str of [String(c),' '+c]){let ids=await this.runtime.tokenize(str,{addSpecial:false});if(ids.length===1)bias.push([ids[0],100])}}
+     if(!bias.length)throw Error('Could not tokenize game design choices.');
+     const answer=await this.runtime.createChatCompletion({messages:data.messages,max_tokens:1,temperature:0,stream:false,logit_bias:bias,abortSignal:this.controller.signal});
+     if(this.controller.signal.aborted){this.emit('cancelled');return}text=answer?.choices?.[0]?.message?.content;
+     if(!text?.trim())throw Error('No design choice generated.');this.emit('result',{text});return
+    }
     // A short design choice behaves exactly like the proven non-streaming
     // self-test, avoiding streaming overhead on compact CPUs.
     if(maxTokens<=12){const answer=await this.runtime.createChatCompletion({messages:data.messages,max_tokens:maxTokens,temperature:0,stream:false,abortSignal:this.controller.signal});if(this.controller.signal.aborted){this.emit('cancelled');return}text=answer?.choices?.[0]?.message?.content;if(!text?.trim())throw Error('No text generated.');this.emit('result',{text});return}

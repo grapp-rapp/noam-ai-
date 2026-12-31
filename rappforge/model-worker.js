@@ -10,9 +10,20 @@ const progress=p=>{
  else if(p.status==='done')report('progress',{stage:'initialize',message:'File downloaded · preparing model runtime…'});
  else if(p.status==='ready')report('progress',{stage:'initialize',message:'Files ready · initializing inference session…'});
 };
-async function runModel(messages,maxTokens,stream=false){
+async function runModel(messages,maxTokens,stream=false,choices=null){
  let streamed='',last=0;
  const options={max_new_tokens:maxTokens,do_sample:false,return_full_text:false};
+ if(choices?.length){
+  // Keep the model's relative probabilities, masking all tokens outside the
+  // menu of valid designs. This is genuine model inference, not a canned pick.
+  const ids=choices.flatMap(c=>[''+c,' '+c].map(v=>generator.tokenizer.encode(v,{add_special_tokens:false}))).filter(a=>a.length===1).map(a=>Number(a[0]));
+  if(!ids.length)throw Error('Tokenizer could not encode design options.');
+  const allowed=new Set(ids);
+  class ChoiceProcessor extends library.LogitsProcessor{
+   _call(inputIds,logits){let vocab=logits.dims.at(-1),values=logits.data;for(let i=0;i<values.length;i++)if(!allowed.has(i%vocab))values[i]=-Infinity;return logits}
+  }
+  let list=new library.LogitsProcessorList();list.push(new ChoiceProcessor());options.logits_processor=list;options.max_new_tokens=1;
+ }
  if(stream&&library.InterruptableStoppingCriteria){stopper=new library.InterruptableStoppingCriteria();options.stopping_criteria=stopper;}
  if(stream)options.streamer=new library.TextStreamer(generator.tokenizer,{skip_prompt:true,skip_special_tokens:true,callback_function:chunk=>{
    streamed+=chunk;let now=Date.now();if(now-last>400){last=now;report('generating',{chars:streamed.length,text:streamed.slice(-12000)})}
@@ -51,7 +62,7 @@ self.onmessage=async({data})=>{
   else if(data.type==='generate'){
    if(!generator||!active)throw Error('Activate a model first.');
    report('generating',{chars:0,text:''});
-   let text=await runModel(data.messages,Math.min(3072,data.maxTokens||256),true);
+   let text=await runModel(data.messages,Math.min(3072,data.maxTokens||256),!data.choices,data.choices);
    if(cancelled){report('cancelled');return}
    if(typeof text!=='string'||!text.trim())throw Error('The model produced no text.');
    report('result',{text});

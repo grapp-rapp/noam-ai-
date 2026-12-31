@@ -1,9 +1,9 @@
 import {parseStarter,compileStarter,extractHTML,makePrompt,buildPreview,labels,slug,makeGamePlanPrompt,resolveGamePlan} from './engine.mjs?v=9';
 import {publishGitHub,publishVercel} from './publishing.mjs';
 import {makeZip} from './zip.mjs';
-import {getAccount,endAccount} from './auth-client.mjs?v=8';
+import {getAccount,endAccount} from './auth-client.mjs?v=9';
 import {cloudRequest} from './cloud-client.mjs';
-import {GGUFEngine,clearModelDownloads} from './gguf-engine.mjs?v=10';
+import {GGUFEngine,clearModelDownloads} from './gguf-engine.mjs?v=11';
 import {fastChoicePrompt,fastChoiceResult,buildInstantPlan,availableRefinement,samePlan} from './fast-plan.mjs?v=10';
 const account=getAccount();
 if(!account)throw Error('Sign in first.');
@@ -107,7 +107,7 @@ function cancelBackground(reason='Background refinement stopped. Your playable g
 function startBackground(job){
  if(!activeModel||!worker||busy||bgJob||!projects.some(p=>p.id===job.projectId&&p.html===job.baseHtml))return false;
  bgJob={...job,started:Date.now(),cancelling:false};waitingRefinement=null;countUsage();refineUI();modelUI();
- worker.postMessage({type:'generate',messages:fastChoicePrompt(job.brief,job.base,job.previous),maxTokens:4});
+ worker.postMessage({type:'generate',messages:fastChoicePrompt(job.brief,job.base,job.previous),maxTokens:1,choices:job.base?['1','2','3']:['1','2','3','4','5','6']});
  bgTimer=setInterval(()=>{if(!bgJob)return;if(Date.now()-bgJob.started>75000&&!bgJob.cancelling)cancelBackground('AI refinement reached its 75-second background budget. Your complete instant game is still playable.');refineUI()},1000);
  return true
 }
@@ -126,7 +126,7 @@ function terminate(reason='AI unloaded.'){epoch++;finishBackground();waitingRefi
 function beginModel(id,choice){epoch++;worker?.terminate();worker=null;activeModel=null;loading=true;loadId=id;loadChoice=choice;loadDevice=null;loadStage='library';modelStart=lastModelEvent=Date.now();$('modelMeterBar').style.width='12%';$('modelBannerTitle').textContent='Preparing AI';modelStatus('Starting inference runtime…');createWorker();modelUI();syncEngine();renderProjects();worker.postMessage({type:'load',id,device:choice});
  stopModelTimer();modelTimer=setInterval(()=>{if(!loading)return;let now=Date.now(),seconds=Math.floor((now-modelStart)/1000);$('modelBannerTitle').textContent='AI setup · '+seconds+'s';$('modelStatus').textContent=loadMessage+' ('+seconds+'s)';if(now-lastModelEvent>(loadDevice==='webgpu'?600000:1800000)){if(loadChoice==='auto'&&loadDevice!=='wasm'){beginModel(loadId,'wasm');modelStatus('GPU did not become ready · retrying with CPU…')}else{terminate('AI setup stopped after a long period without progress. Try 0.5B CPU, keep this tab open, or use Instant.');settings()}}},1000)
 }
-function createWorker(){const workerEpoch=++epoch;worker=loadId==='balanced'?new GGUFEngine():new Worker('./model-worker.js?v=9',{type:'module'});worker.onmessage=async({data})=>{if(workerEpoch!==epoch)return;switch(data.type){
+function createWorker(){const workerEpoch=++epoch;worker=loadId==='balanced'?new GGUFEngine():new Worker('./model-worker.js?v=11',{type:'module'});worker.onmessage=async({data})=>{if(workerEpoch!==epoch)return;switch(data.type){
  case'progress':lastModelEvent=Date.now();loadDevice=data.device||loadDevice;loadStage=data.stage||loadStage;modelStatus(data.message);$('modelMeterBar').style.width=(data.stage==='warmup'?94:data.stage==='initialize'?84:data.stage==='fallback'?25:data.stage==='download'?Math.max(15,Math.floor((data.percent||0)*.65)) :12)+'%';break;
  case'ready':activeModel={id:data.id,device:data.device,dtype:data.dtype};loading=false;stopModelTimer();modelStatus('Ready · real inference check passed · '+data.device.toUpperCase()+' · '+data.dtype+(data.threads?' · '+data.threads+' CPU threads':''));modelUI();syncEngine();renderProjects();if($('settings').open)$('settings').close();if(waitingRefinement){let job=waitingRefinement;waitingRefinement=null;if(!startBackground(job))refineUI()}break;
  case'generating':if(bgJob){refineUI();break}if(busy&&operation?.mode!=='instant'){lastGenerationEvent=Date.now();showProgress((data.chars?'Writing · '+data.chars+' characters':'Starting inference')+' · '+Math.floor((Date.now()-progressStart)/1000)+'s');if(data.text){$('streamBox').hidden=false;$('streamText').textContent=data.text;$('streamBox').scrollTop=$('streamBox').scrollHeight}}break;
@@ -135,7 +135,7 @@ function createWorker(){const workerEpoch=++epoch;worker=loadId==='balanced'?new
    const target=projects.find(p=>p.id===job.projectId);
    if(!target||target.html!==job.baseHtml)noteToProject(job.projectId,'AI refinement completed, but a newer edit exists. Your latest game is preserved.','AI GAME BUILDER');
    else{const plan=fastChoiceResult(data.text,job.brief,job.base,job.previous);
-    if(plan.source==='instant')noteToProject(job.projectId,'The AI returned an invalid plan. Your instant game is kept.','AI GAME BUILDER');
+    if(plan.source==='instant')noteToProject(job.projectId,'The AI returned an invalid design choice. Your instant game is kept.','AI GAME BUILDER');
     else if(samePlan(job.base,plan.spec))noteToProject(job.projectId,'AI chose the original game design. Your current game already matches the brief.','AI GAME BUILDER');
     else{pendingRefinement={projectId:job.projectId,baseHtml:job.baseHtml,spec:plan.spec};noteToProject(job.projectId,'AI refinement is ready: '+plan.spec.title+' · '+labels[plan.spec.genre]+' · '+plan.spec.theme+' · '+plan.spec.difficulty+'. Click Apply AI refinement above the composer when ready.','AI GAME BUILDER')}
    }
