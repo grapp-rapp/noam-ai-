@@ -23,9 +23,9 @@ async function runModel(messages,maxTokens,stream=false){
 }
 async function load(id,choice){
  if(!modelIds[id])throw Error('Unknown model.');
- if(!library){report('progress',{stage:'library',message:'Starting inference runtime…'});library=await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1/dist/transformers.min.js');library.env.allowLocalModels=false;library.env.useBrowserCache=true;
+ if(!library){report('progress',{stage:'library',message:'Starting inference runtime…'});try{library=await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1/dist/transformers.min.js')}catch{library=await import('https://unpkg.com/@huggingface/transformers@3.8.1/dist/transformers.min.js')};library.env.allowLocalModels=false;library.env.useBrowserCache=true;
   // Single-threaded WASM is compatible with ordinary non-isolated browser pages.
-  if(library.env.backends?.onnx?.wasm){library.env.backends.onnx.wasm.numThreads=1;library.env.backends.onnx.wasm.proxy=false}
+  if(library.env.backends?.onnx?.wasm){library.env.backends.onnx.wasm.numThreads=globalThis.crossOriginIsolated?Math.max(1,Math.min(4,navigator.hardwareConcurrency||1)):1;library.env.backends.onnx.wasm.proxy=false}
  }
  const adapter=choice!=='wasm'&&typeof navigator.gpu!=='undefined'?await navigator.gpu.requestAdapter().catch(()=>null):null;
  const useGPU=choice==='webgpu'||(choice==='auto'&&!!adapter);
@@ -34,7 +34,7 @@ async function load(id,choice){
    const dtype=device==='webgpu'?(adapter?.features.has('shader-f16')?'q4f16':'q4'):'q8';
    report('progress',{stage:'initialize',device,message:'Loading '+device.toUpperCase()+' model ('+dtype+')…'});
    generator=await library.pipeline('text-generation',modelIds[id],{device,dtype,progress_callback:progress});
-   report('progress',{stage:'warmup',device,message:'Model files loaded · running a real inference self-test…'});
+   report('progress',{stage:'warmup',device,message:'Model runtime loaded · running a real one-token inference test…'});
    // A successful one-token generation proves the runtime can actually execute.
    await runModel([{role:'user',content:'Say OK.'}],1);
    active={id,device,dtype};

@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+Sitemap: https://rappforge-game-lab.vercel.app/sitemap.xml
