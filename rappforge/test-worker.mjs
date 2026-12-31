@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import {readFileSync} from 'node:fs';
+let messages=[],calls=0,allow;
+const wait=new Promise(r=>allow=r);
+const mock={env:{backends:{onnx:{wasm:{}}}},pipeline:async(kind,id,opts)=>{opts.progress_callback({status:'progress',progress:100,file:'model.onnx'});opts.progress_callback({status:'done',file:'model.onnx'});const generator=async()=>{calls++;if(calls===1)await wait;return [{generated_text:'OK'}]};generator.tokenizer={};return generator},TextStreamer:class{}};
+const context=vm.createContext({self:{postMessage:m=>messages.push(m)},navigator:{},mock,Date,Math,Error,console});
+let src=readFileSync('model-worker.js','utf8').replace(/await import\('[^']+'\)/,'mock');
+vm.runInContext(src,context);
+let running=context.self.onmessage({data:{type:'load',id:'tiny',device:'wasm'}});
+await new Promise(r=>setTimeout(r,0));assert.equal(calls,1);assert.ok(messages.some(m=>m.stage==='warmup'));assert.ok(!messages.some(m=>m.type==='ready'));assert.ok(!messages.some(m=>/100%/.test(m.message||'')));
+allow();await running;assert.ok(messages.some(m=>m.type==='ready'&&m.device==='wasm'));await context.self.onmessage({data:{type:'generate',messages:[{role:'user',content:'hello'}]}});assert.ok(messages.some(m=>m.type==='result'&&m.text==='OK'));
+console.log('PASS: file download is not ready; warmup required before model activation; generation result');

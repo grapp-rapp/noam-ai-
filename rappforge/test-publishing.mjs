@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import {publishGitHub,publishVercel,base64UTF8} from './publishing.mjs';
+import {makeZip} from './zip.mjs';
+import {writeFileSync} from 'node:fs';
+const response=(status,data={})=>({ok:status>=200&&status<300,status,json:async()=>data});
+let calls=[];
+const fetcher=async(url,options)=>{calls.push([url,options]);if(url.endsWith('/user/repos'))return response(201,{full_name:'test/demo',owner:{login:'test'},default_branch:'main'});if(url.includes('?ref='))return response(404);if(url.endsWith('/contents/index.html'))return response(201,{commit:{sha:'abc'}});throw Error('unexpected request')};
+let result=await publishGitHub({token:'test-token',repo:'demo',create:true,html:'<h1>✓</h1>',fetcher});
+assert.equal(result.url,'https://github.com/test/demo');assert.equal(calls.length,3);assert.equal(JSON.parse(calls[2][1].body).content,base64UTF8('<h1>✓</h1>'));assert.ok(JSON.parse(calls[0][1].body).private);
+let replaced=false;await assert.rejects(publishGitHub({token:'test-token',repo:'demo',owner:'test',html:'x',approveExisting:()=>true,approveOverwrite:()=>false,fetcher:async(url,o)=>{if(o.method==='PUT'){replaced=true;return response(200)}return response(200,{full_name:'test/demo',default_branch:'main',sha:'old'})}}),/Cancelled/);assert.equal(replaced,false);
+const vercel=await publishVercel({token:'sample',name:'demo',html:'<h1>test</h1>',fetcher:async(url,o)=>{if(url.includes('/v2/files')){assert.equal(o.headers['x-vercel-digest'].length,40);return response(200)}assert.equal(JSON.parse(o.body).target,'production');return response(200,{id:'dpl_abc123',readyState:'READY',url:'demo.vercel.app'})}});
+assert.equal(vercel.url,'https://demo.vercel.app');assert.equal(vercel.state,'READY');
+const zip=makeZip({'index.html':'<h1>test</h1>','README.txt':'ready'});const bytes=new Uint8Array(await zip.arrayBuffer());assert.deepEqual(Array.from(bytes.slice(0,4)),[80,75,3,4]);writeFileSync('/tmp/rappforge-test.zip',bytes);
+console.log('PASS: GitHub create/commit, overwrite protection, Vercel file/deployment request, ZIP generation');

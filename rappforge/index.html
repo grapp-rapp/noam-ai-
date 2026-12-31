@@ -4,7 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#11151e"><title>RappForge · Game Lab</title>
 <meta name="description" content="Build original games from a conversation, edit code and test them in a live workspace.">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=3">
 </head>
 <body>
 <div class="app">
@@ -13,9 +13,9 @@
   <button class="new" id="newProject"><span>＋</span> New project</button>
   <div class="side-label">WORKSPACE</div>
   <button class="side-option active" id="workspaceNav">▤ <span>Projects</span></button>
-  <div id="projectList" class="project-list"></div>
+  <input id="projectSearch" class="side-search" type="search" placeholder="Search projects" aria-label="Search projects"><div id="projectList" class="project-list"></div>
   <div class="side-bottom">
-    <button class="side-option" id="importBtn">↑ <span>Import HTML</span></button>
+    <button class="side-option" id="renameBtn">✎ <span>Rename project</span></button><button class="side-option" id="importBtn">↑ <span>Import HTML</span></button>
     <button class="side-option" id="settingsBtn">⚙ <span>AI settings</span></button>
     <div class="engine-card"><i id="engineDot"></i><span><b id="sideEngine">Instant builder</b><small id="engineSub">Ready · no download</small></span></div>
   </div>
@@ -23,7 +23,7 @@
 <main>
 <header class="topbar">
   <div class="top-left"><button id="mobileNav" aria-label="Toggle projects" class="icon mobile">☰</button><span class="crumb">Workspace</span><span class="slash">/</span><b id="projectTitle">Untitled project</b></div>
-  <div class="top-right"><span class="save-status" id="saveStatus">Saved locally</span><button id="modelButton" class="outline"><span class="tiny-led" id="topLed"></span><span id="topEngine">Set up AI</span></button><button id="exportBtn" class="primary" disabled>↓ Export game</button></div>
+  <div class="top-right"><span class="save-status" id="saveStatus">Saved locally</span><button id="modelButton" class="outline"><span class="tiny-led" id="topLed"></span><span id="topEngine">Set up AI</span></button><button id="studioToggle" class="outline" aria-label="Toggle program panel" title="Toggle program panel">▣ <span>Studio</span></button><button id="exportBtn" class="outline" disabled>↓ Download</button><button id="publishBtn" class="primary" disabled>↗ Publish</button></div>
 </header>
 <div class="work">
   <section class="conversation" aria-label="Build conversation">
@@ -42,17 +42,17 @@
       </div>
       <div id="messages" class="messages" aria-live="polite"></div>
     </div>
-    <div class="composer-wrap"><div id="buildProgress" class="progress" hidden><span class="spinner"></span><span id="progressText"></span><button id="cancelBtn">Cancel</button></div>
-      <form id="composer" class="composer">
+    <div class="composer-wrap"><div id="modelBanner" class="model-banner" hidden><div><strong id="modelBannerTitle">Preparing AI</strong><small id="modelBannerText"></small></div><button id="modelBannerCancel" class="outline">Stop setup</button></div><div id="buildProgress" class="progress" hidden><span class="spinner"></span><span id="progressText"></span><button id="cancelBtn">Cancel</button></div>
+      <div id="streamBox" class="stream-box" hidden><small>MODEL OUTPUT · LIVE</small><pre id="streamText"></pre></div><form id="composer" class="composer"><div class="attachment-chip" id="attachmentChip" hidden><span id="attachmentName"></span><button id="clearAttachment" type="button" aria-label="Remove attachment">×</button></div>
         <textarea id="prompt" placeholder="Build a game, or ask for a change…" maxlength="12000" rows="3" aria-label="Describe your game"></textarea>
-        <div class="composer-foot"><select id="mode" aria-label="Generation mode"><option value="instant">Instant builder</option><option value="ai">AI coder</option></select><span class="enter-help">Enter to build</span><button class="send" id="send" type="submit" title="Build" aria-label="Build">↑</button></div>
+        <div class="composer-foot"><button id="attachBtn" type="button" class="icon" aria-label="Attach text or code file" title="Attach text or code file">＋</button><select id="mode" aria-label="Generation mode"><option value="instant">Instant builder</option><option value="ai">AI coder</option><option value="chat">AI chat</option></select><span class="enter-help">Enter to build</span><button class="send" id="send" type="submit" title="Build" aria-label="Build">↑</button></div>
       </form>
       <div class="footnote" id="footnote">Instant uses built-in game logic. Activate AI for custom code.</div>
     </div>
   </section>
   <section class="studio" aria-label="Game workspace">
     <div class="studio-head"><div class="view-tabs"><button data-view="preview" class="selected">▶ Preview</button><button data-view="code">⌘ Code</button><button data-view="console">▤ Console <span id="errorCount"></span></button></div>
-      <div class="studio-actions"><a id="openGame" class="icon" title="Open game in new tab" aria-label="Open game in new tab" target="_blank" rel="noopener" hidden>↗</a><button class="icon" id="undo" title="Restore previous version" aria-label="Undo" disabled>↶</button><button class="icon" id="play" title="Run game" aria-label="Run game" disabled>▷</button><button class="icon" id="fullscreen" title="Full screen" aria-label="Full screen" disabled>⛶</button></div></div>
+      <div class="studio-actions"><button class="icon" id="copyView" title="Copy source" aria-label="Copy source" disabled>⧉</button><a id="openGame" class="icon" title="Open game in new tab" aria-label="Open game in new tab" target="_blank" rel="noopener" hidden>↗</a><button class="icon" id="undo" title="Restore previous version" aria-label="Undo" disabled>↶</button><button class="icon" id="play" title="Run game" aria-label="Run game" disabled>▷</button><button class="icon" id="fullscreen" title="Full screen" aria-label="Full screen" disabled>⛶</button></div></div>
     <div class="studio-area">
       <div class="preview-tab" id="previewTab">
         <div class="empty" id="empty"><div class="preview-demo"><div class="demo-bar"><i></i><i></i><i></i><span>GAME PREVIEW</span></div><div class="demo-world"><div class="moon"></div><div class="mountain m1"></div><div class="mountain m2"></div><div class="road"></div><div class="car"><i></i><i></i></div><div class="demo-scanner"></div><span class="demo-label">READY TO RENDER</span></div></div><h2>Your next game starts here.</h2><p>Send a prompt and a playable preview will appear.</p></div>
@@ -66,19 +66,48 @@
 </div>
 </main>
 </div>
-<input type="file" id="importInput" accept=".html,.htm,text/html" hidden>
+<input type="file" id="attachInput" accept=".txt,.md,.json,.js,.ts,.py,.html,.css,.csv,.xml,.glsl,.c,.cpp,.cs,.java" hidden><input type="file" id="importInput" accept=".html,.htm,text/html" hidden>
 <dialog id="settings">
   <div class="dialog-top"><div><h2>Choose your engine</h2><p>Code is generated on your device. No paid API key.</p></div><button id="closeSettings" class="icon" aria-label="Close settings">×</button></div>
   <div class="model-options">
     <label class="model-row"><input type="radio" name="model" value="tiny" checked><span><b>Qwen Coder 0.5B</b><small>Small model · about 555–862 MB download</small></span><span class="tag">LIGHT</span></label>
     <label class="model-row"><input type="radio" name="model" value="balanced"><span><b>Qwen Coder 1.5B</b><small>More capable · about 1.34–1.92 GB download</small></span><span class="tag">QUALITY</span></label>
   </div>
-  <label class="device-label">Compute <select id="device"><option value="auto">Automatic · GPU first</option><option value="wasm">CPU fallback</option><option value="webgpu">WebGPU only</option></select></label>
-  <div class="model-notice">Models download once from Hugging Face and may be cached by your browser. If downloads are blocked, use Instant builder or the Windows offline edition. Small models can make mistakes.</div>
+  <label class="device-label">Compute <select id="device"><option value="auto">Automatic · GPU first</option><option value="wasm" selected>CPU fallback · recommended</option><option value="webgpu">WebGPU only</option></select></label>
+  <div class="model-notice">For Intel Iris Xe, start with the 0.5B CPU model. Downloads and runtime initialization are separate; AI is ready only after an actual inference check. You can close settings and keep using Instant builder during setup.</div><div class="model-meter" id="modelMeter" hidden><div id="modelMeterBar"></div></div>
   <div id="modelStatus" class="model-status" role="status">No coding model loaded.</div>
-  <div class="model-actions"><button id="loadModel" class="primary">Download & activate</button><button id="unloadModel" class="outline">Unload AI</button></div>
+  <div class="model-actions"><button id="loadModel" class="primary">Download & activate</button><button id="unloadModel" class="outline">Stop / unload AI</button></div>
   <div class="model-links"><a href="https://huggingface.co/onnx-community/Qwen2.5-Coder-0.5B-Instruct" target="_blank" rel="noopener noreferrer">Model source ↗</a><a href="https://huggingface.co/onnx-community/Qwen2.5-Coder-1.5B-Instruct" target="_blank" rel="noopener noreferrer">1.5B source ↗</a></div>
 </dialog>
-<script type="module" src="app.js"></script>
+<dialog id="downloadDialog">
+ <div class="dialog-top"><div><h2>Download program</h2><p>Take your project anywhere.</p></div><button id="closeDownload" class="icon" aria-label="Close download">×</button></div>
+ <button id="downloadHTML" class="download-choice"><b>Standalone HTML</b><small>Open in any browser. No installation.</small><span>↓</span></button>
+ <button id="downloadZip" class="download-choice"><b>Project ZIP</b><small>index.html and setup instructions, ready for Git or Vercel.</small><span>↓</span></button>
+</dialog>
+<dialog id="publishDialog">
+ <div class="dialog-top"><div><h2>Publish your project</h2><p id="publishName"></p></div><button id="closePublish" class="icon" aria-label="Close publish">×</button></div>
+ <div class="publish-tabs"><button id="tabGit" class="selected">GitHub</button><button id="tabVercel">Vercel</button></div>
+ <section id="gitPanel" class="publish-panel">
+ <label>GitHub personal access token <input id="gitToken" type="password" autocomplete="off" placeholder="Paste a GitHub token"></label><a class="help-link" href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">Create a token with repository Contents write access ↗</a>
+ <label class="check-field"><input id="createRepo" type="checkbox" checked> Create a new repository</label>
+ <label id="ownerField" hidden>Repository owner <input id="gitOwner" type="text" placeholder="your-github-name" autocomplete="off"></label>
+ <label>Repository name <input id="gitRepo" type="text" placeholder="my-game" autocomplete="off"></label>
+ <label class="check-field" id="privateField"><input type="checkbox" id="privateRepo" checked> Keep the new source repository private</label>
+ <div class="model-notice">New repositories require permission to create repositories. Existing repositories only need Contents: write. Tokens are used for this request and never saved.</div>
+ <button id="publishGit" class="primary">Publish to GitHub</button>
+ </section>
+ <section id="vercelPanel" class="publish-panel" hidden>
+ <div class="model-notice">Recommended: publish to GitHub first, then import the repository into Vercel. Subsequent commits automatically deploy after the connection is set up.</div>
+ <div class="publish-links"><button id="copyRepoURL" class="outline" disabled>Copy GitHub URL</button><a class="primary" href="https://vercel.com/new/import" target="_blank" rel="noopener noreferrer">Open Vercel import ↗</a></div>
+ <details><summary>Direct deployment (optional token)</summary><div class="publish-panel inset">
+ <label>Vercel access token <input id="vercelToken" type="password" autocomplete="off" placeholder="Paste a Vercel token"></label><a class="help-link" href="https://vercel.com/account/tokens" target="_blank" rel="noopener noreferrer">Create Vercel token ↗</a>
+ <label>Project name <input id="vercelProject" type="text" placeholder="my-game" autocomplete="off"></label>
+ <label>Team ID (optional) <input id="vercelTeam" type="text" placeholder="team_…" autocomplete="off"></label>
+ <div class="model-notice">Uploads the project directly from your browser to Vercel. A public deployment can be created or updated. If the browser blocks the request, use GitHub import.</div>
+ <button id="publishVercel" class="primary">Deploy to Vercel</button></div></details>
+ </section>
+ <div id="publishStatus" class="model-status" role="status"></div><div id="publishResult" class="publish-result" hidden></div>
+</dialog>
+<script type="module" src="app.js?v=3"></script>
 </body>
 </html>

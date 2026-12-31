@@ -59,9 +59,9 @@ export function extractHTML(text){
  return output;
 }
 export function makePrompt(prompt,source,errors=[]){
- const system='You are RappForge, an original browser game programmer. Return one complete playable HTML document only, with inline CSS and JavaScript. Use Canvas, DOM, or WebGL without libraries, remote resources, network, tracking, downloads, or music. Include a clear goal, working keyboard/touch controls, restart and polished visuals. Prioritize finishing the game over feature count. Avoid copying existing games or assets. Never claim code was tested.';
+ const system='You are RappForge, an original browser application and game programmer. Return one complete working HTML document only, with inline CSS and JavaScript. Use Canvas, DOM or WebGL without external libraries, network, tracking, downloads, or music. For games include a clear goal, working keyboard/touch controls and restart. For apps include functional controls and real local behavior. Prioritize finishing a complete, polished small program over excessive features. Avoid copying existing games, interfaces or assets. Never claim code was tested.';
  if(source&&source.length>13000)throw Error('This project is too long for a small local model. Use a shorter custom game or export and edit the source.');
- return [{role:'system',content:system},{role:'user',content:source?'Revise this complete game per the request, preserving existing features. Return the entire updated HTML.\nRequest: '+prompt+'\nPreview errors: '+errors.slice(0,8).join('\n').slice(0,1500)+'\nCurrent HTML:\n'+source:'Create a complete original game based on this brief:\n'+prompt.slice(0,10000)}];
+ return [{role:'system',content:system},{role:'user',content:source?'Revise this complete program per the request, preserving existing features. Return the entire updated HTML.\nRequest: '+prompt+'\nPreview errors: '+errors.slice(0,8).join('\n').slice(0,1500)+'\nCurrent HTML:\n'+source:'Create a complete original browser program based on this brief:\n'+prompt.slice(0,10000)}];
 }
 export function buildPreview(html, token){
  let csp="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data: blob:; connect-src 'none'; worker-src blob:; object-src 'none'; frame-src 'none'; form-action 'none'; base-uri 'none'";
