@@ -3,7 +3,7 @@ import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
 let messages=[],calls=0,allow;
 const wait=new Promise(r=>allow=r);
-const mock={env:{backends:{onnx:{wasm:{}}}},pipeline:async(kind,id,opts)=>{opts.progress_callback({status:'progress',progress:100,file:'model.onnx'});opts.progress_callback({status:'done',file:'model.onnx'});const generator=async()=>{calls++;if(calls===1)await wait;return [{generated_text:'OK'}]};generator.tokenizer={};return generator},TextStreamer:class{}};
+const mock={env:{backends:{onnx:{wasm:{}}}},pipeline:async(kind,id,opts)=>{opts.progress_callback({status:'progress',progress:100,file:'model.onnx'});opts.progress_callback({status:'done',file:'model.onnx'});const generator=async()=>{calls++;if(calls===1)await wait;return [{generated_text:'OK'}]};generator.tokenizer={};generator.dispose=async()=>{};return generator},TextStreamer:class{}};
 const context=vm.createContext({self:{postMessage:m=>messages.push(m)},navigator:{},mock,Date,Math,Error,console});
 let src=readFileSync('model-worker.js','utf8').replace(/await import\('[^']+'\)/,'mock');
 vm.runInContext(src,context);
