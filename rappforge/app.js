@@ -1,7 +1,7 @@
 import {parseStarter,compileStarter,extractHTML,makePrompt,buildPreview,labels,slug,makeGamePlanPrompt,parseGamePlan} from './engine.mjs';
 import {publishGitHub,publishVercel} from './publishing.mjs';
 import {makeZip} from './zip.mjs';
-import {getAccount,endAccount} from './auth-client.mjs?v=4';
+import {getAccount,endAccount} from './auth-client.mjs?v=5';
 import {cloudRequest} from './cloud-client.mjs';
 import {GGUFEngine,clearModelDownloads} from './gguf-engine.mjs?v=7';
 const account=getAccount();
