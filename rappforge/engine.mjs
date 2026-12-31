@@ -89,3 +89,30 @@ export function parseGamePlan(text){
  }catch{}}
  throw Error('The model did not return a usable game plan. Try asking for racing, space, platform, arena or a first-person maze, or use Instant.');
 }
+
+// Local small models sometimes return a partially valid plan. Use their valid
+// fields, preserve the user's explicit constraints, and report deterministic
+// repairs. Never execute model text or invent an inference result.
+export function resolveGamePlan(text,brief,previous=null){
+ let raw=null,strict=false;
+ try{raw=parseGamePlan(text);strict=true}catch{
+  for(const m of String(text).match(/\{[^{}]*\}/g)||[]){try{const x=JSON.parse(m);if(x&&typeof x==='object'&&['genre','title','theme','difficulty','levels','seed'].some(k=>Object.hasOwn(x,k))){raw=x;break}}catch{}}
+ }
+ let requested=parseStarter(brief,previous),base=requested.spec||previous;
+ if(!raw){if(base)return {spec:base,source:'instant'};throw Error('The model returned no usable plan. Choose a supported genre or try Custom code.')}
+ const validGenre=Object.hasOwn(labels,raw.genre)?raw.genre:findFirst(String(raw.genre||''),patterns);
+ const genre=validGenre||base?.genre;
+ if(!genre)throw Error('The model did not choose a supported game genre. Ask for racing, platform adventure, arena survival, space or a first-person maze.');
+ let spec={genre,title:typeof raw.title==='string'&&raw.title.trim()?raw.title.trim().slice(0,80):base?.title||titles[genre],theme:Object.hasOwn(themes,raw.theme)?raw.theme:base?.theme||'neon',difficulty:['easy','normal','hard'].includes(raw.difficulty)?raw.difficulty:base?.difficulty||'normal',levels:Number.isFinite(Number(raw.levels))&&Number(raw.levels)>0?bound(Math.round(Number(raw.levels)),1,8):base?.levels||3,seed:Number.isInteger(raw.seed)?raw.seed>>>0:base?.seed??42};
+ const initial=JSON.stringify(spec);
+ if(previous&&requested.spec){
+  // A follow-up's explicit edits are computed once against its previous state.
+  for(const k of Object.keys(spec))if(requested.spec[k]!==previous[k])spec[k]=requested.spec[k];
+ }else if(!previous){
+  // Direct requirements (e.g. a forest theme and 3 levels) beat model guesses.
+  const req=parseStarter(brief,spec);
+  if(req.spec)spec=req.spec;
+ }
+ // A genre mistake must not discard the actual title specified in the prompt.
+ return {spec,source:strict&&JSON.stringify(spec)===initial?'model':'assisted'};
+}

@@ -18,3 +18,9 @@ import {parseGamePlan,makeGamePlanPrompt} from './engine.mjs';
 const plan=parseGamePlan('{"genre":"racing","title":"Vesper","theme":"desert","difficulty":"normal","levels":3,"seed":19}');
 assert.equal(plan.title,'Vesper'); assert.throws(()=>parseGamePlan('{"genre":"bad"}')); assert.equal(makeGamePlanPrompt('new race',null).length,2);
 console.log('PASS: validated real AI game plan compiler');
+
+const {resolveGamePlan}=await import("./engine.mjs");
+const repaired=resolveGamePlan('{ "genre":"forest","title":"Wild Path","theme":"desert","difficulty":"easy","levels":3 }',"Make a forest platform adventure with 3 levels called Wild Path");
+assert.equal(repaired.spec.genre,"platform");assert.equal(repaired.spec.theme,"forest");assert.equal(repaired.spec.title,"Wild Path");assert.equal(repaired.source,"assisted");
+assert.equal(resolveGamePlan("bad output","Make a racer").source,"instant");
+console.log("PASS: repair incorrect AI game fields and disclose deterministic fallback");
