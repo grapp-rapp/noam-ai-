@@ -36,7 +36,7 @@ async function load(id,choice){
    generator=await library.pipeline('text-generation',modelIds[id],{device,dtype,progress_callback:progress});
    report('progress',{stage:'warmup',device,message:'Model runtime loaded · running a real one-token inference test…'});
    // A successful one-token generation proves the runtime can actually execute.
-   await runModel([{role:'user',content:'Say OK.'}],1);
+   const check=await runModel([{role:'user',content:'Say OK.'}],4);if(typeof check!=='string'||!check.trim())throw Error('Self-test produced no output.');
    active={id,device,dtype};
  };
  try{await tryDevice(useGPU?'webgpu':'wasm')}

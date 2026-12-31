@@ -4,7 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#11151e"><title>RappForge AI — Game Lab</title>
 <meta name="description" content="Build original games from a conversation, edit code and test them in a live workspace.">
-<link rel="stylesheet" href="style.css?v=5">
+<link rel="stylesheet" href="style.css?v=6">
 <link rel="canonical" href="https://rappforge-game-lab.vercel.app/">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" type="image/png" href="/icon-192.png">
@@ -47,13 +47,13 @@
 <aside class="sidebar" id="sidebar">
   <a class="brand" href="./" aria-label="RappForge home"><span class="mark">R<span>ƒ</span></span><span>RappForge<small>GAME LAB</small></span></a>
   <button class="new" id="newProject"><span>＋</span> New project</button>
-  <div class="side-label">WORKSPACE</div>
-  <button class="side-option active" id="workspaceNav">▤ <span>Projects</span></button>
+  <div class="side-label">PROJECTS</div>
+  <button class="side-option active" id="workspaceNav" hidden>▤ <span>Projects</span></button>
   <input id="projectSearch" class="side-search" type="search" placeholder="Search projects" aria-label="Search projects"><div id="projectList" class="project-list"></div><button class="side-option" id="legacyImport" hidden>↥ <span>Import old projects</span></button>
   <div class="side-bottom">
-    <button class="side-option" id="renameBtn">✎ <span>Rename project</span></button><button class="side-option" id="importBtn">↑ <span>Import HTML</span></button>
+    <details class="project-tools"><summary>Project tools</summary><button class="side-option" id="renameBtn">✎ <span>Rename project</span></button><button class="side-option" id="importBtn">↑ <span>Import HTML</span></button>
     <button class="side-option" id="settingsBtn">⚙ <span>AI settings</span></button><button class="side-option" id="deleteProject">− <span>Delete project</span></button>
-    <div class="engine-card"><i id="engineDot"></i><span><b id="sideEngine">Instant builder</b><small id="engineSub">Ready · no download</small></span></div><button class="account-card" id="accountButton"><span class="account-avatar" id="accountAvatar">R</span><span><b id="accountName">Account</b><small>Account & sign out</small></span><span>›</span></button>
+    </details><div class="engine-card"><i id="engineDot"></i><span><b id="sideEngine">Instant builder</b><small id="engineSub">Ready · no download</small></span></div><button class="account-card" id="accountButton"><span class="account-avatar" id="accountAvatar">R</span><span><b id="accountName">Account</b><small>Account & sign out</small></span><span>›</span></button>
   </div>
 </aside>
 <main>
@@ -67,8 +67,8 @@
     <div class="scroll" id="chatScroll">
       <div id="welcome" class="welcome">
         <div class="welcome-mark"><span>✦</span></div>
-        <h1>What do you want to make?</h1>
-        <p>Describe a game, app or website, or choose a ready-to-play example.</p><div class="start-choices"><button id="quickAI" class="start-ai"><span>✦</span><div><b>Activate real AI</b><small>Generate custom code with a local model</small></div><span>›</span></button><button id="quickInstant" class="start-instant"><span>▷</span><div><b>Start instantly</b><small>Build a game without downloads</small></div><span>›</span></button></div><div class="examples-caption">Instant game examples</div>
+        <h1>What will you build today?</h1>
+        <p>Describe your game. RappForge will create it and open a playable preview.</p><div class="start-choices"><button id="quickAI" class="start-ai"><span>✦</span><div><b>Activate real AI</b><small>Build with your local model</small></div><span>›</span></button><button id="quickInstant" class="start-instant"><span>▷</span><div><b>Start instantly</b><small>Build a game without downloads</small></div><span>›</span></button></div><div class="examples-caption">Try a game</div>
         <div class="suggestions">
           <button data-prompt="Create a neon arcade racer with three levels called Neon Circuit"><span class="s-icon orange">▰</span><b>Neon racer</b><small>Race, dodge and boost</small></button>
           <button data-prompt="Create a forest platform adventure with four stages called Wildlight"><span class="s-icon green">◇</span><b>Forest adventure</b><small>Explore and collect</small></button>
@@ -81,7 +81,7 @@
     <div class="composer-wrap"><div id="modelBanner" class="model-banner" hidden><div><strong id="modelBannerTitle">Preparing AI</strong><small id="modelBannerText"></small></div><button id="modelBannerCancel" class="outline">Stop setup</button></div><div id="buildProgress" class="progress" hidden><span class="spinner"></span><span id="progressText"></span><button id="cancelBtn">Cancel</button></div>
       <div id="streamBox" class="stream-box" hidden><small>MODEL OUTPUT · LIVE</small><pre id="streamText"></pre></div><form id="composer" class="composer"><div class="attachment-chip" id="attachmentChip" hidden><span id="attachmentName"></span><button id="clearAttachment" type="button" aria-label="Remove attachment">×</button></div>
         <textarea id="prompt" placeholder="Describe a game, app, website or change…" maxlength="12000" rows="3" aria-label="Describe your game"></textarea>
-        <div class="composer-foot"><button id="attachBtn" type="button" class="icon" aria-label="Attach text or code file" title="Attach text or code file">＋</button><select id="mode" aria-label="Generation mode"><option value="instant">Instant builder</option><option value="ai">AI coder</option><option value="chat">AI chat</option></select><span class="enter-help">Enter to build</span><button class="send" id="send" type="submit" title="Build" aria-label="Build">↑</button></div>
+        <div class="composer-foot"><button id="attachBtn" type="button" class="icon" aria-label="Attach text or code file" title="Attach text or code file">＋</button><select id="mode" aria-label="Generation mode"><option value="instant">Instant game</option><option value="game">AI game builder</option><option value="ai">Custom code (AI)</option><option value="chat">Ask AI</option></select><span class="enter-help">Enter to build</span><button class="send" id="send" type="submit" title="Build" aria-label="Build">↑</button></div>
       </form>
       <div class="footnote" id="footnote">Instant uses built-in game logic. Activate AI for custom code.</div>
     </div>
@@ -107,13 +107,13 @@
   <div class="dialog-top"><div><h2>Choose your engine</h2><p>Code is generated on your device. No paid API key.</p></div><button id="closeSettings" class="icon" aria-label="Close settings">×</button></div>
   <div class="model-options">
     <label class="model-row"><input type="radio" name="model" value="tiny" checked><span><b>Qwen Coder 0.5B</b><small>Small model · about 555–862 MB download</small></span><span class="tag">LIGHT</span></label>
-    <label class="model-row"><input type="radio" name="model" value="balanced"><span><b>Qwen Coder 1.5B</b><small>More capable · about 1.34–1.92 GB download</small></span><span class="tag">QUALITY</span></label>
+    <label class="model-row"><input type="radio" name="model" value="balanced"><span><b>Qwen Coder 1.5B</b><small>More capable · 1.12 GB GGUF Q4</small></span><span class="tag">QUALITY</span></label>
   </div>
   <label class="device-label">Compute <select id="device"><option value="auto">Automatic · GPU first</option><option value="wasm" selected>CPU fallback · recommended</option><option value="webgpu">WebGPU only</option></select></label>
   <div class="model-notice">For Intel Iris Xe, start with the 0.5B CPU model. Downloads and runtime initialization are separate; AI is ready only after an actual inference check. On a slower computer this may take several minutes; leave the tab open. You can close settings and keep using Instant builder during setup.</div><div class="model-meter" id="modelMeter" hidden><div id="modelMeterBar"></div></div>
   <div id="modelStatus" class="model-status" role="status">No coding model loaded. Choose 0.5B CPU first.</div>
   <div class="model-actions"><button id="loadModel" class="primary">Download & activate</button><button id="unloadModel" class="outline">Stop / unload AI</button></div>
-  <div class="model-links"><a href="https://huggingface.co/onnx-community/Qwen2.5-Coder-0.5B-Instruct" target="_blank" rel="noopener noreferrer">Model source ↗</a><a href="https://huggingface.co/onnx-community/Qwen2.5-Coder-1.5B-Instruct" target="_blank" rel="noopener noreferrer">1.5B source ↗</a></div>
+  <div class="model-links"><a href="https://huggingface.co/onnx-community/Qwen2.5-Coder-0.5B-Instruct" target="_blank" rel="noopener noreferrer">Model source ↗</a><a href="https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct-GGUF" target="_blank" rel="noopener noreferrer">1.5B source ↗</a></div>
 </dialog>
 <dialog id="downloadDialog">
  <div class="dialog-top"><div><h2>Download program</h2><p>Take your project anywhere.</p></div><button id="closeDownload" class="icon" aria-label="Close download">×</button></div>
@@ -146,7 +146,7 @@
 </dialog>
 <dialog id="accountDialog">
  <div class="dialog-top"><div><h2>My account</h2><p id="accountDetail"></p></div><button id="closeAccount" class="icon" aria-label="Close account">×</button></div>
- <div class="account-info"><b>AI usage</b><span>Unlimited local requests</span><small>No AI credits or paid inference API. Device and hosting limits still apply.</small></div>
+ <div class="account-info"><b>AI usage</b><span>Unlimited local requests</span><small>No AI credits or paid inference API. Device and hosting limits still apply. <span id="usageCount">0 AI requests on this device</span></small></div>
  <div class="account-info"><b>Saved projects</b><span id="accountProjectCount"></span><small>Syncs to your account across devices, up to 3.5 MB per workspace. Local copies are kept.</small></div>
  <button class="outline account-action" id="syncNow">Refresh cloud sync</button><button class="outline account-action" id="installApp" hidden>Install app</button><button class="outline account-action" id="signOut">Sign out</button>
  <details class="delete-details"><summary>Delete account</summary><p>Permanently removes this account, cloud projects and its local projects on this browser. Download anything you want to keep first.</p><label>Current password <input id="deletePassword" type="password" autocomplete="current-password"></label><button id="deleteAccount" class="danger-button">Delete my account</button></details>

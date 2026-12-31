@@ -13,3 +13,8 @@ assert.throws(()=>extractHTML('<html><script>not closed'));
 assert.ok(buildPreview(h,'test').includes('Content-Security-Policy'));assert.ok(buildPreview(h,'test').includes('rfPreview'));
 assert.throws(()=>makePrompt('fix it','a'.repeat(14000)));assert.equal(makePrompt('create','').length,2);
 console.log('PASS: genres, follow-up changes, compilation, model source validation, preview injection, prompt context limit');
+
+import {parseGamePlan,makeGamePlanPrompt} from './engine.mjs';
+const plan=parseGamePlan('{"genre":"racing","title":"Vesper","theme":"desert","difficulty":"normal","levels":3,"seed":19}');
+assert.equal(plan.title,'Vesper'); assert.throws(()=>parseGamePlan('{"genre":"bad"}')); assert.equal(makeGamePlanPrompt('new race',null).length,2);
+console.log('PASS: validated real AI game plan compiler');

@@ -74,3 +74,18 @@ export function buildPreview(html, token){
  return '<!doctype html><html><head>'+inject+'</head><body>'+clean+'</body></html>';
 }
 export const slug=s=>String(s||'game').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'game';
+
+// The model chooses a compact game specification; the tested original runtime
+// supplies complete game rules, animated rendering, menus, levels and controls.
+export function makeGamePlanPrompt(brief,previous){
+ const system='Return ONLY one JSON object. Design an original playable game from the request. Keys: genre (platform, arena, racing, space, dungeon), title (short original name), theme (neon, forest, desert, frost), difficulty (easy, normal, hard), levels (1-8), seed (integer). Select the nearest genre and follow requested theme, difficulty, stages. No markdown. Example: {"genre":"racing","title":"Dust Runner","theme":"desert","difficulty":"normal","levels":3,"seed":42}';
+ return [{role:'system',content:system},{role:'user',content:(previous?'Current game: '+JSON.stringify(previous)+'\nChange request: ':'Create: ')+String(brief).slice(0,1800)}];
+}
+export function parseGamePlan(text){
+ const m=String(text).match(/\{[^{}]*\}/g)||[];
+ for(const item of m){try{const s=JSON.parse(item);
+  if(!Object.hasOwn(labels,s.genre)||!Object.hasOwn(themes,s.theme)||!['easy','normal','hard'].includes(s.difficulty)||typeof s.title!=='string'||!s.title.trim()||!Number.isInteger(s.levels)||s.levels<1||s.levels>8)continue;
+  return {genre:s.genre,title:s.title.trim().slice(0,80),theme:s.theme,difficulty:s.difficulty,levels:s.levels,seed:Number.isInteger(s.seed)?s.seed>>>0:42};
+ }catch{}}
+ throw Error('The model did not return a usable game plan. Try asking for racing, space, platform, arena or a first-person maze, or use Instant.');
+}
