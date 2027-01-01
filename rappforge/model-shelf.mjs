@@ -52,7 +52,7 @@ export const otherModels={
 };
 Object.assign(MODELS,otherModels);
 const BLOCK=8*1024*1024;
-const storageHelp='This browser cannot save model files. Try a regular Chrome or Edge window with storage enabled.';
+const storageHelp='This browser cannot save model files. Choose a single model to run it for this tab, or open a downloaded file.';
 async function cache(create=false){
  const storage=globalThis.navigator?.storage;
  if(!storage?.getDirectory)throw Error(storageHelp);
@@ -107,8 +107,10 @@ export async function shelfFile(id){
  return null;
 }
 export async function shelfStatus(){
+ let dir;
+ try{dir=await cache()}catch{return Object.fromEntries(Object.keys(MODELS).map(id=>[id,false]))}
  return Object.fromEntries(await Promise.all(Object.keys(MODELS).map(async id=>{
-  try{return [id,!damaged.has(id)&&!!await savedFile(await cache(),MODELS[id])]}
+  try{return [id,!damaged.has(id)&&!!await savedFile(dir,MODELS[id])]}
   catch{return [id,false]}
  })));
 }
@@ -191,7 +193,7 @@ class NetworkError extends Error{
 function transferURL(m,state,start){
  return !state.failures?m.url:m.url+'?download=true&rf='+Date.now()+'-'+start;
 }
-async function attempt(m,dir,state,signal,report){
+async function attempt(m,save,state,signal,report){
  const controller=new AbortController();
  const cancel=()=>controller.abort();
  let timer,reader,response,last=0;
@@ -269,7 +271,7 @@ async function attempt(m,dir,state,signal,report){
     scratch.set(value.subarray(i,i+n),used);i+=n;used+=n;pos+=n;
     if(used===BLOCK||pos===m.size){
      if(!state.offset&&!header(scratch.subarray(0,used)))throw Error('Invalid GGUF data for '+m.label+'.');
-     await checkpoint(dir,state.offset,scratch.subarray(0,used));
+     await save(state.offset,scratch.subarray(0,used));
      state.offset+=used;used=0;
     }
    }
@@ -303,13 +305,17 @@ async function download(m,dir,signal,report){
  // Completed blocks survive refresh until the verified model is committed.
  const needed=m.size-state.offset;
  const free=await space(needed);
+ await receive(m,state,(n,data)=>checkpoint(parts,n,data),signal,report);
+ await commitDownload(m,parts,dir,free<needed+m.size,signal,report);
+}
+async function receive(m,state,save,signal,report){
  let retry=0,segments=0;
  while(state.offset<m.size){
   signal.throwIfAborted();
   if(++segments>4*Math.ceil(m.size/BLOCK)+MAX_FAILURES)throw Error('The server is sending very small ranges. Resume or use a downloaded file.');
   progress(report,m,state.offset?'Resuming':'Starting',state.offset);
   const before=state.offset;
-  try{await attempt(m,parts,state,signal,report);retry=0;state.window=Math.min(8,2*state.window)}
+  try{await attempt(m,save,state,signal,report);retry=0;state.window=Math.min(8,2*state.window)}
   catch(e){
    signal.throwIfAborted();
    if(!(e instanceof NetworkError))throw e;
@@ -323,7 +329,9 @@ async function download(m,dir,signal,report){
    retry++;
   }
  }
- let compact=free<needed+m.size,valid;
+}
+async function commitDownload(m,parts,dir,compact,signal,report){
+ let valid;
  try{valid=await verify(m,readPart(parts),compact?null:dir,signal,report)}
  catch(e){
   signal.throwIfAborted();
@@ -353,7 +361,7 @@ async function setup(options,run){
  }catch(e){
   signal.throwIfAborted();
   if(quotaError(e))throw Error('Browser storage is full. Free disk space and resume or try Use from disk. Saved blocks are kept.');
-  if(['SecurityError','NotAllowedError'].includes(e?.name))throw Error(storageHelp);
+  if(['SecurityError','NotAllowedError','InvalidStateError','NotSupportedError'].includes(e?.name))throw Error(storageHelp);
   throw e;
  }
 }
@@ -384,6 +392,30 @@ function prepare(ids,options){
 }
 export function prepareBoth(options={}){return prepare(['tiny','balanced'],options)}
 export function prepareOne(id,options={}){return prepare([id],options)}
+// An unavailable browser file system must not prevent a single-model
+// launch. Never retry an interrupted persistent transfer as a fresh download.
+export async function startOne(id,options={}){
+ const {signal=new AbortController().signal,onProgress=()=>{}}=options;
+ const m=model(id);
+ let started=false;
+ try{
+  await prepareOne(id,{signal,onProgress:t=>{started=true;onProgress(t)}});
+  return null;
+ }catch(e){
+  signal.throwIfAborted();
+  if(started||e.message!==storageHelp)throw e;
+ }
+ options.onTemporary?.();
+ const report=t=>onProgress('This tab only · '+t);
+ report('Browser storage unavailable. Starting '+m.label+'…');
+ const pieces=[];
+ const state={offset:0,scratch:new Uint8Array(BLOCK),used:0,failures:0,window:8};
+ await receive(m,state,(offset,data)=>{pieces[offset/BLOCK]=new Blob([data])},signal,report);
+ const file=new File(pieces,m.name,{type:'application/octet-stream'});
+ if(!await verify(m,fromFile(file),null,signal,report))throw Error('Integrity check failed for '+m.label+'. Please retry the download.');
+ report(m.label+' verified. Reloading the page will unload it.');
+ return file;
+}
 export async function importModel(file,options={}){
  const id=Object.keys(MODELS).find(id=>MODELS[id].size===file?.size);
  if(!id||typeof file.slice!=='function')throw Error('Choose a supported GGUF from the model links. For other files, use the disk option.');

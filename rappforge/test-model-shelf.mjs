@@ -73,7 +73,7 @@ function reply(data,start=0,ignoreRange=false){
  }),n?{status:206,headers:{'Content-Range':'bytes '+n+'-'+(data.length-1)+'/'+data.length}}:{});
 }
 const scope=vm.createContext({
- navigator,AbortController,crypto:webcrypto,setTimeout,clearTimeout,File,
+ navigator,AbortController,crypto:webcrypto,setTimeout,clearTimeout,File,Blob,
  async fetch(url,options){
   assert.equal(options.credentials,'omit');
   assert.equal(options.cache,'no-store');
@@ -98,8 +98,8 @@ for(const [id,m] of Object.entries(pinned)){
  if(!fixtures[id])continue;
  code=code.replace(m.blockDigest,expected(fixtures[id])).replace(String(m.size),String(fixtures[id].length));
 }
-const moduleText=code+'\n({prepareBoth,prepareOne,importModel,modelURL,shelfStatus,shelfFile,clearShelf})';
-const {prepareBoth,prepareOne,importModel,modelURL,shelfFile,shelfStatus,clearShelf}=vm.runInContext(moduleText,scope);
+const moduleText=code+'\n({prepareBoth,prepareOne,startOne,importModel,modelURL,shelfStatus,shelfFile,clearShelf})';
+const {prepareBoth,prepareOne,startOne,importModel,modelURL,shelfFile,shelfStatus,clearShelf}=vm.runInContext(moduleText,scope);
 const restart=()=>vm.runInNewContext(moduleText,{navigator,AbortController,crypto:webcrypto,setTimeout,clearTimeout,File,fetch:scope.fetch});
 const status=async()=>({...await shelfStatus()});
 const reset=async()=>{await clearShelf();server=fixtures;respond=null;requests=[];calls=[];quota=1e9;denyMerge=false};
@@ -291,6 +291,25 @@ await assert.rejects(importModel(new File([bad],'wrong.gguf')),/Integrity check/
 assert.deepEqual(await contents('tiny'),fixtures.tiny);
 assert.deepEqual(requests,[['tiny',0]]);
 await reset();assert.deepEqual([...files.keys()],['personal.gguf']);
+assert.equal(await startOne('tiny'),null);
+assert.deepEqual(await contents('tiny'),fixtures.tiny);
+await reset();
+navigator.storage.getDirectory=async()=>{throw new DOMException('Blocked','InvalidStateError')};
+const feedback=[];
+respond=(data,n)=>partial(data,n,Math.min(n+19,data.length));
+const ephemeral=await startOne('balanced',{onProgress:t=>feedback.push(t)});
+assert.deepEqual(Buffer.from(await ephemeral.arrayBuffer()),fixtures.balanced);
+assert.ok(feedback.every(t=>t.startsWith('This tab only')));
+assert.deepEqual(await status(),{tiny:false,balanced:false});
+assert.deepEqual([...files.keys()],['personal.gguf']);
+respond=null;
+server={tiny:bad};
+await assert.rejects(startOne('tiny'),/Integrity check/);
+server=fixtures;
+const stopTemp=new AbortController();
+await assert.rejects(startOne('tiny',{signal:stopTemp.signal,onProgress:()=>stopTemp.abort()}),/aborted/);
 navigator.storage={};
+assert.deepEqual(Buffer.from(await (await startOne('tiny')).arrayBuffer()),fixtures.tiny);
+console.log('PASS tab-only download when browser storage fails, verified bytes, cancellation and corrupt model rejection');
 await assert.rejects(prepareBoth(),/cannot save model files/);
 console.log('PASS model downloads, signed link renewal, 206 resume across reload, capped ranges, 416/200 fallback, stall and HTTP retries, import, ETag/digest/size checks, cancellation, compact storage and cleanup');

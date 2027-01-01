@@ -9,7 +9,7 @@ import {bundleFiles,validateFiles,fileEditor} from './project-files.mjs?v=17';
 import {outline,requestFunction,functionSource,fileRequest,fileSource,creatorAnswer} from './project-gen.mjs?v=17';
 import {shellFiles} from './canvas-shell.mjs?v=17';
 import {LocalEngine} from './local-engine.mjs?v=18';
-import {otherModels,prepareBoth,prepareOne,importModel,modelURL,shelfStatus,shelfFile,clearShelf} from './model-shelf.mjs?v=19';
+import {otherModels,prepareBoth,startOne,importModel,modelURL,shelfStatus,shelfFile,clearShelf} from './model-shelf.mjs?v=20';
 import {skyPrompt,quickSky,skyRequest,describeSky,loadSky,skyHTML,editSky} from './sky-code.mjs?v=15';
 import {fastEdit} from './patch-code.mjs?v=15';
 import {classifyPrompt,basicMath} from './prompt-route.mjs?v=14';
@@ -23,6 +23,7 @@ const account=getAccount();
 if(!account)throw Error('Sign in first.');
 const $=id=>document.getElementById(id), MAX=1150000, LEGACY_KEY='rappforge-web-v1', KEY='rappforge-web-account-v1:'+account.id;
 const svgIcon=name=>{const svg=document.createElementNS('http://www.w3.org/2000/svg','svg'),use=document.createElementNS('http://www.w3.org/2000/svg','use');svg.setAttribute('class','ico');svg.setAttribute('aria-hidden','true');use.setAttribute('href','#ico-'+name);svg.append(use);return svg};
+const tabModels=new WeakSet();
 let modelFile=null,queued=null,cancelBuildTimer=null;
 let legacyImported=false,revision=null,dirty=false,cloudReady=false,cloudTimer=null,syncing=false,cloudConflict=false,accountDeleted=false,change=0,lastCloudText=null,cloudRetries=0;
 const uid=()=>crypto.randomUUID?crypto.randomUUID():Math.random().toString(36).slice(2)+Date.now();
@@ -334,7 +335,7 @@ function beginModel(id,choice,file=null){modelFile=file;epoch++;worker?.terminat
 }
 function createWorker(){const workerEpoch=++epoch;worker=loadId==='native'?new LocalEngine($('runnerKey').value):loadId==='balanced'?new GGUFEngine():new Worker('./model-worker.js?v=17',{type:'module'});if(loadId==='native')$('runnerKey').value='';worker.onmessage=async({data})=>{if(workerEpoch!==epoch)return;switch(data.type){
  case'progress':lastModelEvent=Date.now();loadDevice=data.device||loadDevice;loadStage=data.stage||loadStage;modelStatus(data.message);$('modelMeterBar').style.width=(data.stage==='warmup'?94:data.stage==='initialize'?84:data.stage==='fallback'?25:data.stage==='download'?Math.max(15,Math.floor((data.percent||0)*.65)) :12)+'%';break;
- case'ready':activeModel={id:shelfChoice||data.id,device:data.device,dtype:data.dtype};loading=false;stopModelTimer();modelStatus('Ready · real inference check passed · '+data.device.toUpperCase()+' · '+data.dtype+(data.threads?' · '+data.threads+' CPU threads':'')+({unavailable:' · Using temporary memory. Storage unavailable.',saved:' · Saved on this device',cached:' · Loaded from this device',temporary:' · Temporary download'}[data.storage]||''));modelUI();syncEngine();renderProjects();if($('settings').open)$('settings').close();
+ case'ready':activeModel={id:shelfChoice||data.id,device:data.device,dtype:data.dtype};loading=false;stopModelTimer();modelStatus('Ready · real inference check passed · '+data.device.toUpperCase()+' · '+data.dtype+(data.threads?' · '+data.threads+' CPU threads':'')+({unavailable:' · Using temporary memory. Storage unavailable.',saved:' · Saved on this device',cached:' · Loaded from this device',temporary:' · Temporary download'}[tabModels.has(modelFile)?'temporary':data.storage]||''));modelUI();syncEngine();renderProjects();if($('settings').open)$('settings').close();
  if(queued){const q=queued;queued=null;if(q.id===currentId&&q.mode===$('mode').value&&q.text===$('prompt').value&&q.attachment===attachment&&!busy){await build(q.text);break}}
  if(waitingRefinement){let job=waitingRefinement;waitingRefinement=null;if(!startBackground(job))refineUI()}break;
  case'generating':if(operation?.mode==='chat'){lastGenerationEvent=Date.now();showProgress('Thinking…');break}
@@ -766,17 +767,20 @@ async function transfer(id,manual=null){
  $('modelStatus').classList.remove('problem');$('modelStatus').textContent='';
  $('modelBannerTitle').textContent='Preparing local AI';
  $('downloadRecovery').hidden=true;transferProgress('Starting…');modelUI();$('settings').scrollTop=0;
- let target='',file=null,device=$('device').value;
+ let target='',file=null,temporary=id==='session',device=$('device').value;
  try{
   if(manual)target=await importModel(manual,options);
   else if(id==='session')file=await sessionModel(options);
   else if(id==='both'){await prepareBoth(options);target='tiny'}
-  else{await prepareOne(id,options);target=id}
+  else{
+   file=await startOne(id,{...options,onTemporary:()=>{temporary=true}});
+   if(file)tabModels.add(file);else target=id;
+  }
   controller.signal.throwIfAborted();
  }catch(e){
   target='';file=null;
   const stopped=controller.signal.aborted;
-  const message=stopped?(id==='session'?'Stopped. Start again to load a temporary model.':'Paused. Use the same button to resume your saved download.'):String(e.message||'Could not load the model.');
+  const message=stopped?(temporary?'Stopped. Start again to load a temporary model.':'Paused. Use the same button to resume your saved download.'):String(e.message||'Could not load the model.');
   modelStatus(message);$('modelStatus').classList.toggle('problem',!stopped);
   if(!stopped){
    $('modelHelp').open=true;
@@ -785,12 +789,12 @@ async function transfer(id,manual=null){
   if(!$('settings').open&&!busy&&!stopped)settings();
   $('settings').scrollTop=0;
  }finally{
-  await checkShelf();
+  if(target||id==='both')await checkShelf();
   if(controller.signal.aborted){target='';file=null}
   shelfBusy=null;modelUI();storageInfo();
  }
  if(busy||bgJob){modelStatus('Finish your game, then choose a model.');return}
- if(file){shelfChoice='';beginModel('balanced',device,file);$('settings').close()}
+ if(file){shelfChoice=tabModels.has(file)?id:'';beginModel('balanced',device,file);$('settings').close()}
  else if(target)await activateSaved(target,device);
 }
 $('bothBtn').onclick=()=>transfer('both');
