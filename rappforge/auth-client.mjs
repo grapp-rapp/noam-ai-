@@ -53,7 +53,7 @@ async function enter(user) {
   $('authCard').hidden = true;
   $('authPassword').value = $('authConfirm').value = '';
   try {
-    await import('./app.js?v=20');
+    await import('./app.js?v=21');
     $('authPage').hidden = true;
     $('appShell').hidden = false;
     if (globalThis.matchMedia?.('(pointer:fine)').matches) $('prompt')?.focus();

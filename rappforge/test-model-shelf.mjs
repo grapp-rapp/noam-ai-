@@ -93,7 +93,7 @@ const scope=vm.createContext({
  }
 });
 let code=source.replace('Object.assign(MODELS,otherModels);','').replaceAll('export ','').replace('8*1024*1024','32')
- .replace('STALL_MS=45000','STALL_MS=40').replace('800*(2**retry)','1');
+ .replace('STORAGE_MS=8000','STORAGE_MS=65').replace('STALL_MS=45000','STALL_MS=40').replace('800*(2**retry)','1');
 for(const [id,m] of Object.entries(pinned)){
  if(!fixtures[id])continue;
  code=code.replace(m.blockDigest,expected(fixtures[id])).replace(String(m.size),String(fixtures[id].length));
@@ -291,6 +291,47 @@ await assert.rejects(importModel(new File([bad],'wrong.gguf')),/Integrity check/
 assert.deepEqual(await contents('tiny'),fixtures.tiny);
 assert.deepEqual(requests,[['tiny',0]]);
 await reset();assert.deepEqual([...files.keys()],['personal.gguf']);
+// Another tab must never cause an indefinite wait or a duplicate transfer.
+const normalRoot=navigator.storage.getDirectory;
+navigator.locks={request:async(name,opts,job)=>{
+ assert.equal(name,'rappforge-models-v1');
+ assert.equal(opts.ifAvailable,true);
+ assert.ok(!('signal' in opts));
+ return job(null)
+}};
+await assert.rejects(startOne('tiny'),/Another RappForge tab/);
+assert.equal(requests.length,0);
+let delayedGrant;
+navigator.locks.request=(_,opts,job)=>new Promise(resolve=>{delayedGrant=()=>resolve(job({}))});
+await assert.rejects(startOne('tiny'),/storage did not respond/);
+delayedGrant();
+await new Promise(r=>setTimeout(r,1));
+assert.equal(requests.length,0);
+let held=false;
+navigator.locks.request=async(_,opts,job)=>{
+ assert.equal(held,false);held=true;
+ try{return await job({})}finally{held=false}
+};
+let delayed;
+navigator.storage.getDirectory=()=>new Promise(resolve=>{delayed=resolve});
+const phases=[];
+await assert.rejects(startOne('tiny',{onStage:t=>phases.push(t)}),/storage did not respond/);
+assert.match(phases.at(-1),/Opening browser storage/);
+assert.equal(held,false);
+delayed(directory());
+const pauseStore=new AbortController();
+const pending=startOne('tiny',{signal:pauseStore.signal});
+pauseStore.abort();
+await assert.rejects(pending,e=>e.name==='AbortError');
+assert.equal(held,false);
+assert.equal(requests.length,0);
+navigator.storage.getDirectory=normalRoot;
+respond=()=>new Promise(()=>{}); // even if fetch ignores its abort signal
+await assert.rejects(startOne('tiny'),/stalled/);
+assert.equal(requests.length,3);
+assert.equal(held,false);
+await reset();
+console.log('PASS busy or stalled lock, stalled storage, late grant, safe Stop, unresponsive connection');
 assert.equal(await startOne('tiny'),null);
 assert.deepEqual(await contents('tiny'),fixtures.tiny);
 await reset();

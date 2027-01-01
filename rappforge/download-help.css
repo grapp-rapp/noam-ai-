@@ -70,3 +70,8 @@
 #downloadRecovery a,.auth-bottom a{color:#006f5c;font-weight:650;line-height:1.9}
 #choose3D{color:#00735f;font-weight:700}
 @media(max-width:500px){#quick3dRow{gap:6px}#quick3dRow span{display:none}.sample-head:has(#choose3D:not([hidden]))>b{display:none}}
+
+#retrySetup[hidden]{display:none!important}
+#retrySetup{margin:0 0 10px;padding:9px 16px}
+#transferText{line-height:1.55;font-weight:600;font-variant-numeric:tabular-nums}
+#settings .model-status{line-height:1.5}

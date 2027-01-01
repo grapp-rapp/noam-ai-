@@ -53,6 +53,39 @@ export const otherModels={
 Object.assign(MODELS,otherModels);
 const BLOCK=8*1024*1024;
 const storageHelp='This browser cannot save model files. Choose a single model to run it for this tab, or open a downloaded file.';
+const STORAGE_MS=8000;
+const blocked='Browser storage did not respond. Close other RappForge tabs and retry, or open the model from disk. Your saved files are still there.';
+const otherTab='Another RappForge tab is using model storage. Continue there, or close it and click the download button here to resume.';
+function bounded(task,signal,ms=STORAGE_MS,reason=blocked){
+ // A browser storage request may outlive its tab's Stop button. Only wait
+ // for this step. Never start a second download when a late read resolves.
+ return new Promise((resolve,reject)=>{
+  const done=()=>{clearTimeout(timer);signal?.removeEventListener('abort',stop)};
+  const stop=()=>{done();reject(signal.reason)};
+  const timer=setTimeout(()=>{done();reject(Error(reason))},ms);
+  signal?.addEventListener('abort',stop,{once:true});
+  if(signal?.aborted)stop();
+  Promise.resolve(task).then(value=>{done();resolve(value)},e=>{done();reject(e)});
+ });
+}
+async function exclusive(job,signal){
+ signal?.throwIfAborted();
+ if(!navigator.locks?.request)return job();
+ // Never queue behind a suspended tab. ifAvailable and signal are mutually
+ // exclusive in Web Locks. Only time out the grant, never a healthy transfer.
+ let grant,expired=false;
+ const granted=new Promise(resolve=>{grant=resolve});
+ const request=navigator.locks.request('rappforge-models-v1',{ifAvailable:true},lock=>{
+  if(expired)return;
+  signal?.throwIfAborted();
+  if(!lock)throw Error(otherTab);
+  grant();
+  return job();
+ });
+ try{await bounded(Promise.race([granted,request]),signal)}
+ catch(e){expired=true;throw e}
+ return request;
+}
 async function cache(create=false){
  const storage=globalThis.navigator?.storage;
  if(!storage?.getDirectory)throw Error(storageHelp);
@@ -89,13 +122,13 @@ async function savedFile(dir,m){
 // Status checks should not hash every multi-GB model on page load. On
 // activation verify once per session and again if a backing file changed.
 const verified=new Map(),damaged=new Set();
-export async function shelfFile(id){
+export async function shelfFile(id,{signal=new AbortController().signal,onProgress=()=>{}}={}){
  if(!Object.hasOwn(MODELS,id))return null;
  try{
-  const m=MODELS[id],saved=await savedFile(await cache(),m);
+  const m=MODELS[id],saved=await bounded(savedFile(await bounded(cache(),signal),m),signal);
   if(!saved)return null;
   if(verified.get(id)!==saved.stamp){
-   if(!await verify(m,fromFile(saved.file),null,new AbortController().signal,()=>{})){
+   if(!await verify(m,fromFile(saved.file),null,signal,onProgress)){
     damaged.add(id);
     return null;
    }
@@ -108,9 +141,9 @@ export async function shelfFile(id){
 }
 export async function shelfStatus(){
  let dir;
- try{dir=await cache()}catch{return Object.fromEntries(Object.keys(MODELS).map(id=>[id,false]))}
+ try{dir=await bounded(cache(),null,3500)}catch{return Object.fromEntries(Object.keys(MODELS).map(id=>[id,false]))}
  return Object.fromEntries(await Promise.all(Object.keys(MODELS).map(async id=>{
-  try{return [id,!damaged.has(id)&&!!await savedFile(dir,MODELS[id])]}
+  try{return [id,!damaged.has(id)&&!!await bounded(savedFile(dir,MODELS[id]),null,3500)]}
   catch{return [id,false]}
  })));
 }
@@ -128,11 +161,13 @@ function progress(report,m,action,n){
 async function remove(dir,name){
  try{await dir.removeEntry(name,{recursive:true})}catch(e){if(e?.name!=='NotFoundError')throw e}
 }
-async function space(bytes){
- const estimate=await navigator.storage.estimate?.().catch(()=>null);
+async function space(bytes,signal){
+ // Estimates are advisory. If unavailable, keep just one copy in blocks.
+ const estimate=await bounded(navigator.storage.estimate?.(),signal,1800).catch(()=>null);
+ signal?.throwIfAborted();
  const free=estimate?.quota-estimate?.usage;
  if(free<bytes)throw Error('Insufficient browser storage. Need '+Math.ceil(bytes/1e6)+' MB free, '+Math.floor(Math.max(0,free)/1e6)+' MB available. Free space and resume or choose Use from disk.');
- return Number.isFinite(free)?free:Infinity;
+ return Number.isFinite(free)?free:bytes;
 }
 const quotaError=e=>e?.name==='QuotaExceededError'||/quota exceeded|not enough space/i.test(e.message);
 const fromFile=file=>async (offset,size)=>new Uint8Array(await file.slice(offset,offset+size).arrayBuffer());
@@ -148,7 +183,7 @@ async function verify(m,read,dir,signal,report){
   if(dir)writer=await (await dir.getFileHandle(m.name,{create:true})).createWritable();
   for(let offset=0;offset<m.size;offset+=BLOCK){
    signal.throwIfAborted();
-   const n=Math.min(BLOCK,m.size-offset),part=await read(offset,n);
+   const n=Math.min(BLOCK,m.size-offset),part=await bounded(read(offset,n),signal,20000);
    if(part.length!==n||(!offset&&!header(part)))return false;
    sums.set(new Uint8Array(await crypto.subtle.digest('SHA-256',part)),32*(offset/BLOCK));
    if(writer)await writer.write(part);
@@ -196,17 +231,17 @@ function transferURL(m,state,start){
 async function attempt(m,save,state,signal,report){
  const controller=new AbortController();
  const cancel=()=>controller.abort();
- let timer,reader,response,last=0;
+ let reader,response,last=0,received=false;
  signal.addEventListener('abort',cancel,{once:true});
  // Deadline only covers waiting for response headers or the next network
  // chunk. A long healthy download or slow local write has no total deadline.
  async function network(fn){
-  timer=setTimeout(cancel,STALL_MS);
-  try{return await fn()}
+  try{return await bounded(fn(),signal,received?STALL_MS:Math.min(15000,STALL_MS),'Download stalled.')}
   catch(e){
    signal.throwIfAborted();
-   throw new NetworkError(controller.signal.aborted?'Download stalled.':'Could not reach Hugging Face. Check your connection.');
-  }finally{clearTimeout(timer)}
+   cancel();
+   throw new NetworkError(e.message==='Download stalled.'?e.message:'Could not reach Hugging Face. Check your connection.');
+  }
  }
  try{
   signal.throwIfAborted();
@@ -262,6 +297,7 @@ async function attempt(m,save,state,signal,report){
    signal.throwIfAborted();
    const {done,value}=await network(()=>reader.read());
    if(done)break;
+   if(value.length)received=true;
    if(pos+value.length>end)throw Error('Unexpected model size for '+m.label+'.');
    let i=Math.min(value.length,Math.max(0,start-pos));
    pos+=i;
@@ -286,8 +322,8 @@ async function attempt(m,save,state,signal,report){
   state.used=used;
  }finally{
   signal.removeEventListener('abort',cancel);controller.abort();
-  if(reader){try{await reader.cancel()}catch{}reader.releaseLock()}
-  else try{await response?.body?.cancel()}catch{}
+  if(reader){reader.cancel().catch(()=>{});try{reader.releaseLock()}catch{}}
+  else response?.body?.cancel().catch(()=>{});
  }
 }
 function pause(ms,signal){
@@ -298,22 +334,26 @@ function pause(ms,signal){
   if(signal.aborted)stop()
  });
 }
-async function download(m,dir,signal,report){
- const parts=await dir.getDirectoryHandle(partDir(m),{create:true});
- await remove(parts,marker(m));
- const state={offset:await savedPrefix(parts,m),scratch:new Uint8Array(BLOCK),used:0,failures:0,window:8};
+async function download(m,dir,signal,report,stage){
+ stage('Looking for a partial '+m.label+' download…');
+ const parts=await bounded(dir.getDirectoryHandle(partDir(m),{create:true}),signal);
+ await bounded(remove(parts,marker(m)),signal);
+ const offset=await bounded(savedPrefix(parts,m),signal,15000);
+ const state={offset,scratch:new Uint8Array(BLOCK),used:0,failures:0,window:8};
+ stage((offset?bytesMB(offset)+' MB found · ':'')+'Checking free space…');
  // Completed blocks survive refresh until the verified model is committed.
  const needed=m.size-state.offset;
- const free=await space(needed);
+ const free=await space(needed,signal);
  await receive(m,state,(n,data)=>checkpoint(parts,n,data),signal,report);
- await commitDownload(m,parts,dir,free<needed+m.size,signal,report);
+ // Large models don't need a second multi-GB copy for the merge.
+ await commitDownload(m,parts,dir,m.size>=1e9||free<needed+m.size,signal,report);
 }
 async function receive(m,state,save,signal,report){
  let retry=0,segments=0;
  while(state.offset<m.size){
   signal.throwIfAborted();
   if(++segments>4*Math.ceil(m.size/BLOCK)+MAX_FAILURES)throw Error('The server is sending very small ranges. Resume or use a downloaded file.');
-  progress(report,m,state.offset?'Resuming':'Starting',state.offset);
+  progress(report,m,state.offset?'Resuming':'Connecting to download',state.offset);
   const before=state.offset;
   try{await attempt(m,save,state,signal,report);retry=0;state.window=Math.min(8,2*state.window)}
   catch(e){
@@ -354,10 +394,14 @@ async function setup(options,run){
  try{
   signal.throwIfAborted();
   if(!globalThis.crypto?.subtle)throw Error('Open RappForge over HTTPS to verify model downloads.');
-  const job=async()=>run(await cache(true),signal,onProgress);
-  // One writer per origin. A second tab reuses the first tab's result.
-  if(navigator.locks?.request)return await navigator.locks.request('rappforge-models-v1',{signal},job);
-  return await job();
+  const stage=options.onStage||(()=>{});
+  stage('Checking for another download…');
+  return await exclusive(async()=>{
+   stage('Opening browser storage…');
+   const dir=await bounded(cache(true),signal);
+   signal.throwIfAborted();
+   return run(dir,signal,onProgress,stage);
+  },signal);
  }catch(e){
   signal.throwIfAborted();
   if(quotaError(e))throw Error('Browser storage is full. Free disk space and resume or try Use from disk. Saved blocks are kept.');
@@ -366,19 +410,21 @@ async function setup(options,run){
  }
 }
 function prepare(ids,options){
- return setup(options,async(dir,signal,report)=>{
+ return setup(options,async(dir,signal,report,stage)=>{
   for(const id of ids){
    signal.throwIfAborted();
    const m=model(id);
-   let saved=await savedFile(dir,m);
+   stage('Checking this device for '+m.label+'…');
+   let saved=await bounded(savedFile(dir,m),signal);
    if(saved&&await verify(m,fromFile(saved.file),null,signal,report)){
     if(!saved.split)await remove(dir,partDir(m));
     report(m.label+' already saved and verified.');
    }else{
-    await remove(dir,m.name);
-    if(saved)await remove(dir,partDir(m));
-    await download(m,dir,signal,report);
-    saved=await savedFile(dir,m);
+    signal.throwIfAborted();
+    await bounded(remove(dir,m.name),signal);
+    if(saved)await bounded(remove(dir,partDir(m)),signal);
+    await download(m,dir,signal,report,stage);
+    saved=await bounded(savedFile(dir,m),signal);
    }
    if(!saved)throw Error('Could not save '+m.label+'. Check browser storage and retry.');
    verified.set(id,saved.stamp);
@@ -399,7 +445,7 @@ export async function startOne(id,options={}){
  const m=model(id);
  let started=false;
  try{
-  await prepareOne(id,{signal,onProgress:t=>{started=true;onProgress(t)}});
+  await prepareOne(id,{signal,onStage:options.onStage,onProgress:t=>{started=true;onProgress(t)}});
   return null;
  }catch(e){
   signal.throwIfAborted();
@@ -422,7 +468,7 @@ export async function importModel(file,options={}){
  return setup(options,async(dir,signal,report)=>{
   const m=MODELS[id];
   if(!header(new Uint8Array(await file.slice(0,8).arrayBuffer())))throw Error('Not a valid GGUF model.');
-  await space(m.size);
+  await space(m.size,signal);
   if(!await verify(m,fromFile(file),dir,signal,report))throw Error('Integrity check failed. Download the official '+m.label+' file and try again.');
   await remove(dir,partDir(m));
   verified.set(id,(await savedFile(dir,m)).stamp);
@@ -441,6 +487,5 @@ export async function clearShelf(){
   }
   verified.clear();damaged.clear();
  };
- if(navigator.locks?.request)return navigator.locks.request('rappforge-models-v1',clear);
- return clear();
+ return exclusive(clear);
 }

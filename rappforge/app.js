@@ -9,7 +9,7 @@ import {bundleFiles,validateFiles,fileEditor} from './project-files.mjs?v=17';
 import {outline,requestFunction,functionSource,fileRequest,fileSource,creatorAnswer} from './project-gen.mjs?v=17';
 import {shellFiles} from './canvas-shell.mjs?v=17';
 import {LocalEngine} from './local-engine.mjs?v=18';
-import {otherModels,prepareBoth,startOne,importModel,modelURL,shelfStatus,shelfFile,clearShelf} from './model-shelf.mjs?v=20';
+import {otherModels,prepareBoth,startOne,importModel,modelURL,shelfStatus,shelfFile,clearShelf} from './model-shelf.mjs?v=21';
 import {skyPrompt,quickSky,skyRequest,describeSky,loadSky,skyHTML,editSky} from './sky-code.mjs?v=15';
 import {fastEdit} from './patch-code.mjs?v=15';
 import {classifyPrompt,basicMath} from './prompt-route.mjs?v=14';
@@ -310,7 +310,7 @@ async function clearDownloads(){if(busy||loading||clearingModels||bgJob)return;i
 
 function selectedLabel(){
  const value=document.querySelector('[name=model]:checked')?.value;
- return loading?'Starting…':shelfBusy?'Preparing…':shelfReady[value]?'Activate saved model':otherModels[value]?'Save & start '+modelLabel(value):({native:'Connect to PC',tiny:'Save & start 0.5B',balanced:'Save & start 1.5B',compat:'Start earlier engine',file:'Run local file'})[value]||'Start AI';
+ return loading?(loadStage==='warmup'?'Checking AI…':'Loading AI…'):shelfBusy?'Setup in progress…':shelfReady[value]?'Activate saved model':otherModels[value]?'Save & start '+modelLabel(value):({native:'Connect to PC',tiny:'Save & start 0.5B',balanced:'Save & start 1.5B',compat:'Start earlier engine',file:'Run local file'})[value]||'Start AI';
 }
 function modelUI(){
  const locked=loading||busy||clearingModels||!!bgJob||!!shelfBusy;
@@ -330,12 +330,12 @@ function stopModelTimer(){clearInterval(modelTimer);modelTimer=null}
 function stopGenerationTimer(){clearInterval(generationTimer);generationTimer=null}
 function finishBuild(){clearTimeout(cancelBuildTimer);stopGenerationTimer();busy=false;operation=null;hideProgress();modelUI();buttons();renderProjects();findDraft()}
 function terminate(reason='AI unloaded.'){queued=null;modelFile=null;epoch++;finishBackground();waitingRefinement=null;refineUI();worker?.terminate();worker=null;activeModel=null;shelfChoice='';loading=false;stopModelTimer();if(busy&&operation?.mode!=='instant')finishBuild();modelStatus(reason);modelUI();syncEngine();renderProjects()}
-function beginModel(id,choice,file=null){modelFile=file;epoch++;worker?.terminate();worker=null;activeModel=null;loading=true;loadId=id;loadChoice=choice;loadDevice=null;loadStage='library';modelStart=lastModelEvent=Date.now();$('modelMeterBar').style.width='12%';$('modelBannerTitle').textContent='Preparing AI';modelStatus('Starting inference runtime…');createWorker();modelUI();syncEngine();renderProjects();worker.postMessage({type:'load',id,device:choice,file:modelFile,savedId:shelfChoice,transient:modelFile?.name==='qwen2.5-coder-0.5b-instruct-q4_k_m.gguf'&&modelFile.size===491400064,remember:!modelFile&&id==='balanced'&&$('rememberModel').checked});
- stopModelTimer();modelTimer=setInterval(()=>{if(!loading)return;let now=Date.now(),seconds=Math.floor((now-modelStart)/1000);$('modelBannerTitle').textContent='AI setup · '+seconds+'s';$('modelStatus').textContent=loadMessage+' ('+seconds+'s)';if(now-lastModelEvent>(loadDevice==='webgpu'?600000:1800000)){if(loadId!=='native'&&loadChoice==='auto'&&loadDevice!=='wasm'){beginModel(loadId,'wasm',modelFile);modelStatus('GPU did not become ready · retrying with CPU…')}else{terminate('AI setup stopped after a long period without progress. Try 0.5B CPU, keep this tab open, or use Instant.');settings()}}},1000)
+function beginModel(id,choice,file=null){modelFile=file;epoch++;worker?.terminate();worker=null;activeModel=null;loading=true;loadId=id;loadChoice=choice;loadDevice=null;loadStage='library';modelStart=lastModelEvent=Date.now();$('modelMeterBar').style.width='12%';$('modelBannerTitle').textContent='Preparing AI';modelStatus('Opening the AI engine…');createWorker();modelUI();syncEngine();renderProjects();worker.postMessage({type:'load',id,device:choice,file:modelFile,savedId:shelfChoice,transient:modelFile?.name==='qwen2.5-coder-0.5b-instruct-q4_k_m.gguf'&&modelFile.size===491400064,remember:!modelFile&&id==='balanced'&&$('rememberModel').checked});
+ stopModelTimer();modelTimer=setInterval(()=>{if(!loading)return;let now=Date.now(),seconds=Math.floor((now-modelStart)/1000);$('modelBannerTitle').textContent='AI setup · '+seconds+'s';$('modelStatus').textContent=loadMessage+' ('+seconds+'s)';if(now-lastModelEvent>(loadStage==='library'?45000:loadDevice==='webgpu'?120000:loadStage==='download'?1800000:300000)){if(loadId!=='native'&&loadChoice==='auto'&&loadDevice!=='wasm'){beginModel(loadId,'wasm',modelFile);modelStatus('GPU did not become ready · retrying with CPU…')}else{terminate('AI setup stopped after a long period without progress. Try 0.5B CPU, keep this tab open, or use Instant.');settings()}}},1000)
 }
 function createWorker(){const workerEpoch=++epoch;worker=loadId==='native'?new LocalEngine($('runnerKey').value):loadId==='balanced'?new GGUFEngine():new Worker('./model-worker.js?v=17',{type:'module'});if(loadId==='native')$('runnerKey').value='';worker.onmessage=async({data})=>{if(workerEpoch!==epoch)return;switch(data.type){
- case'progress':lastModelEvent=Date.now();loadDevice=data.device||loadDevice;loadStage=data.stage||loadStage;modelStatus(data.message);$('modelMeterBar').style.width=(data.stage==='warmup'?94:data.stage==='initialize'?84:data.stage==='fallback'?25:data.stage==='download'?Math.max(15,Math.floor((data.percent||0)*.65)) :12)+'%';break;
- case'ready':activeModel={id:shelfChoice||data.id,device:data.device,dtype:data.dtype};loading=false;stopModelTimer();modelStatus('Ready · real inference check passed · '+data.device.toUpperCase()+' · '+data.dtype+(data.threads?' · '+data.threads+' CPU threads':'')+({unavailable:' · Using temporary memory. Storage unavailable.',saved:' · Saved on this device',cached:' · Loaded from this device',temporary:' · Temporary download'}[tabModels.has(modelFile)?'temporary':data.storage]||''));modelUI();syncEngine();renderProjects();if($('settings').open)$('settings').close();
+ case'progress':lastModelEvent=Date.now();loadDevice=data.device||loadDevice;loadStage=data.stage||loadStage;$('loadModel').textContent=selectedLabel();modelStatus(data.message);$('modelMeterBar').style.width=(data.stage==='warmup'?94:data.stage==='initialize'?84:data.stage==='fallback'?25:data.stage==='download'?Math.max(15,Math.floor((data.percent||0)*.65)) :12)+'%';break;
+ case'ready':if(shelfChoice&&!tabModels.has(modelFile))saveShelfChoice(shelfChoice);activeModel={id:shelfChoice||data.id,device:data.device,dtype:data.dtype};loading=false;stopModelTimer();modelStatus('Ready · real inference check passed · '+data.device.toUpperCase()+' · '+data.dtype+(data.threads?' · '+data.threads+' CPU threads':'')+({unavailable:' · Using temporary memory. Storage unavailable.',saved:' · Saved on this device',cached:' · Loaded from this device',temporary:' · Temporary download'}[tabModels.has(modelFile)?'temporary':data.storage]||''));modelUI();syncEngine();renderProjects();if($('settings').open)$('settings').close();
  if(queued){const q=queued;queued=null;if(q.id===currentId&&q.mode===$('mode').value&&q.text===$('prompt').value&&q.attachment===attachment&&!busy){await build(q.text);break}}
  if(waitingRefinement){let job=waitingRefinement;waitingRefinement=null;if(!startBackground(job))refineUI()}break;
  case'generating':if(operation?.mode==='chat'){lastGenerationEvent=Date.now();showProgress('Thinking…');break}
@@ -416,8 +416,9 @@ for(const r of document.querySelectorAll('[name=model]'))r.onchange=()=>{
  const retryID=['tiny','balanced',...Object.keys(otherModels)].includes(r.value)?r.value:'tiny';
  $('manualModel').href=modelURL(retryID)+'?download=true';
  $('manualModel').textContent='Download '+modelLabel(retryID)+' in browser ↗';
+ if(!shelfBusy&&r.value!==$('retrySetup').dataset.forModel){$('downloadRecovery').hidden=true;$('retrySetup').hidden=true}
  if(entry)$('extraModels').open=r.value!=='ministral';
- $('modelSize').textContent=entry&&!shelfReady[r.value]?'Allow '+(entry.size*2/1e9).toFixed(2)+' GB free while saving. You can also use a downloaded file directly.':'';
+ $('modelSize').textContent=entry&&!shelfReady[r.value]?'Allow '+(entry.size*(entry.size>=1e9?1.1:2)/1e9).toFixed(2)+' GB free while saving. You can also use a downloaded file directly.':'';
  $('bothSetup').hidden=!!entry;
  $('loadModel').textContent=selectedLabel();
 };
@@ -743,15 +744,26 @@ async function checkShelf(){
 }
 async function activateSaved(id,device='auto'){
  if(busy||loading||shelfBusy||bgJob)return;
- try{
-  modelStatus('Checking the saved model on this device…');
-  const file=await shelfFile(id);
-  if(!file)throw Error('Saved model missing. Select this model again to restore it.');
-  if(busy||loading||bgJob)return;
-  const radio=document.querySelector('[name=model][value='+id+']');
-  radio.checked=true;radio.onchange();
-  shelfChoice=id;saveShelfChoice(id);beginModel('balanced',device,file);$('settings').close()
- }catch(e){modelStatus(e.message);await checkShelf()}
+ const controller=shelfBusy=new AbortController();
+ $('modelBannerTitle').textContent='Checking saved AI';
+ $('retrySetup').hidden=true;$('downloadRecovery').hidden=true;
+ transferProgress('Checking the saved model on this device…');modelUI();
+ const file=await shelfFile(id,{signal:controller.signal,onProgress:transferProgress});
+ shelfBusy=null;modelUI();
+ if(controller.signal.aborted){modelStatus('Stopped. Your saved model is still available.');return}
+ if(busy||loading||bgJob)return;
+ if(!file){
+  modelStatus('Could not read the saved model. Check your browser storage or open the model from disk.');
+  if(!$('settings').open)settings();
+  await checkShelf();return
+ }
+ const radio=document.querySelector('[name=model][value='+id+']');
+ radio.checked=true;radio.onchange();
+ // If loading exhausts the tab's memory, don't repeat the same failed
+ // automatic start on the next visit. Keep all verified files on disk.
+ shelfChoice=id;saveShelfChoice('');
+ try{beginModel('balanced',device,file);$('settings').close()}
+ catch(e){terminate('Could not start the saved model. '+e.message);settings()}
 }
 function transferProgress(t){
  $('transferText').textContent=t;
@@ -763,10 +775,23 @@ function transferProgress(t){
 async function transfer(id,manual=null){
  if(loading||busy||bgJob||shelfBusy||clearingModels)return;
  const controller=shelfBusy=new AbortController();
- const options={signal:controller.signal,onProgress:transferProgress};
+ let stepAt=Date.now(),last='';
+ const step=text=>{
+  if(controller.signal.aborted||shelfBusy!==controller)return;
+  stepAt=Date.now();last=text;transferProgress(text);
+ };
+ const clock=setInterval(()=>{
+  const elapsed=Math.floor((Date.now()-stepAt)/1000);
+  if(elapsed>0&&shelfBusy===controller&&!controller.signal.aborted){
+   $('transferText').textContent=last+' · '+elapsed+'s';
+   $('modelBannerText').textContent=$('transferText').textContent;
+  }
+ },1000);
+ const options={signal:controller.signal,onProgress:step,onStage:step};
  $('modelStatus').classList.remove('problem');$('modelStatus').textContent='';
  $('modelBannerTitle').textContent='Preparing local AI';
- $('downloadRecovery').hidden=true;transferProgress('Starting…');modelUI();$('settings').scrollTop=0;
+ $('downloadRecovery').hidden=true;$('retrySetup').hidden=true;
+ step(manual?'Checking your model file…':id==='session'?'Connecting for a temporary download…':'Checking this device…');modelUI();$('settings').scrollTop=0;
  let target='',file=null,temporary=id==='session',device=$('device').value;
  try{
   if(manual)target=await importModel(manual,options);
@@ -782,14 +807,16 @@ async function transfer(id,manual=null){
   const stopped=controller.signal.aborted;
   const message=stopped?(temporary?'Stopped. Start again to load a temporary model.':'Paused. Use the same button to resume your saved download.'):String(e.message||'Could not load the model.');
   modelStatus(message);$('modelStatus').classList.toggle('problem',!stopped);
-  if(!stopped){
-   $('modelHelp').open=true;
-   $('downloadRecovery').hidden=false;
-  }
+  if(!manual&&id!=='session'&&id!=='both'){
+   $('retrySetup').dataset.forModel=id;$('retrySetup').hidden=false;
+   $('retrySetup').textContent=stopped&&!temporary?'Resume download':'Try again';
+   $('downloadRecovery').hidden=stopped||message.includes('Another RappForge tab');
+  }else if(!stopped)$('modelHelp').open=true;
   if(!$('settings').open&&!busy&&!stopped)settings();
   $('settings').scrollTop=0;
  }finally{
-  if(target||id==='both')await checkShelf();
+  clearInterval(clock);
+  if(target||id==='both'&&!controller.signal.aborted)await checkShelf();
   if(controller.signal.aborted){target='';file=null}
   shelfBusy=null;modelUI();storageInfo();
  }
@@ -800,6 +827,7 @@ async function transfer(id,manual=null){
 $('bothBtn').onclick=()=>transfer('both');
 $('quickLoad').onclick=()=>transfer('session');
 $('stopTransfer').onclick=()=>shelfBusy?.abort();
+$('retrySetup').onclick=loadModel;
 for(const [id,m] of Object.entries(otherModels)){
  const a=document.createElement('a');a.target='_blank';a.rel='noopener noreferrer';a.href=modelURL(id)+'?download=true';a.textContent=m.label+' ↗';$('moreFiles').append(a)
 }
@@ -814,7 +842,9 @@ $('useFile').onclick=()=>{
  const r=document.querySelector('[name=model][value=file]');
  r.checked=true;r.onchange();$('ggufFile').click()
 };
-$('ggufFile').onchange=()=>{if($('ggufFile').files.length)$('loadModel').focus()};
+$('ggufFile').onchange=()=>{if($('ggufFile').files.length){
+ modelStatus('File selected. Click Run local file to open it without another download.');$('loadModel').focus()
+}};
 $('instantInstead').onclick=()=>{
  if(busy)return;
  queued=null;$('mode').value='instant';syncEngine();$('settings').close();$('prompt').focus()
@@ -822,20 +852,23 @@ $('instantInstead').onclick=()=>{
 async function initChoices(){
  const params=new URL(location.href).searchParams;
  const local=params.get('local')==='1';
+ if(params.get('cpu')==='1')$('device').value='wasm';
  if(params.get('studio')==='3d'){
   $('mode').value='project';$('sceneStyle').value='3d';
   const radio=document.querySelector('[name=model][value=balanced]');radio.checked=true;radio.onchange();syncEngine()
  }
- await checkShelf();
  if(params.get('models')==='1'){
   const id=Object.hasOwn(otherModels,params.get('pick'))?params.get('pick'):'deepseek';
   const radio=document.querySelector('[name=model][value='+id+']');radio.checked=true;radio.onchange();
-  if(shelfReady[id])await activateSaved(id);else settings();return
+  await checkShelf();
+  if(busy||shelfBusy||loading||activeModel||!radio.checked)return;
+  if(shelfReady[id]&&params.get('cpu')!=='1')await activateSaved(id,$('device').value);else settings();return
  }
+ await checkShelf();
  if(local){const radio=document.querySelector('[name=model][value=native]');radio.checked=true;radio.onchange();settings();return}
  let choice;try{choice=localStorage.getItem(PREF)}catch{}
  if(!(params.get('prepare')==='1'&&!(shelfReady.tiny&&shelfReady.balanced))&&choice&&shelfReady[choice]&&!busy&&!loading&&!activeModel&&!$('settings').open){
-  const radio=document.querySelector('[name=model][value='+choice+']');radio.checked=true;radio.onchange();await activateSaved(choice)
+  const radio=document.querySelector('[name=model][value='+choice+']');radio.checked=true;radio.onchange();await activateSaved(choice,$('device').value)
  }
  if(params.get('prepare')==='1'&&!(shelfReady.tiny&&shelfReady.balanced))settings();
  if(params.get('quick')==='1'&&!loading&&!activeModel){settings();$('quickLoad').focus()}
