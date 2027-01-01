@@ -1,6 +1,6 @@
 {
   "name": "rappforge-game-lab",
-  "version": "7.0.0",
+  "version": "8.0.0",
   "private": true,
   "type": "module",
   "dependencies": {
@@ -8,6 +8,6 @@
     "google-auth-library": "11.4.1"
   },
   "scripts": {
-    "test": "node test-engine.mjs && node test-publishing.mjs && node test-worker.mjs && node test-auth.mjs && node test-fast.mjs && node test-gguf-cache.mjs && node test-patch.mjs && node test-flight.mjs && node test-google.mjs && node test-project-files.mjs && node test-project-gen.mjs && node test-native.mjs && node test-model-shelf.mjs"
+    "test": "node test-engine.mjs && node test-publishing.mjs && node test-worker.mjs && node test-auth.mjs && node test-fast.mjs && node test-gguf-cache.mjs && node test-patch.mjs && node test-flight.mjs && node test-google.mjs && node test-project-files.mjs && node test-project-gen.mjs && node test-native.mjs && node test-model-shelf.mjs && node test-workspace-store.mjs"
   }
 }

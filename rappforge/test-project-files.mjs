@@ -15,9 +15,9 @@ assert.throws(() => validateFiles({...index,'bad.js':'x\0y'}));
 assert.throws(() => validateFiles({...index,'Game.js':'','game.JS':''}));
 assert.throws(() => validateFiles({...index,'game.js/a.js':'','game.js':''}));
 assert.throws(() => validateFiles({...index,'Game.js':'','game.js/b.js':''}));
-assert.throws(() => validateFiles({...index,'game.js':'g'.repeat(210000)}));
+assert.throws(() => validateFiles({...index,'game.js':'g'.repeat(1000000)}));
 assert.throws(() => validateFiles({...index,...Object.fromEntries(Array.from({length:96},(_,i)=>[i+'.js','']))}));
-assert.equal(validateFiles({'index.html':'X'.repeat(210000)})['index.html'].length,210000);
+assert.equal(validateFiles({'index.html':'X'.repeat(1000000)})['index.html'].length,1000000);
 assert.deepEqual(validateFiles(Object.assign(Object.create(null),index)),index);
 assert.equal(bundleFiles(index), index['index.html']);
 const entry = {'index.html':`<!doctype html><html><head>
@@ -49,5 +49,5 @@ for (const bad of ['<script src="../bad.js"></script>','<script src="https://ext
     '<link rel="stylesheet" href="/x.css">','<script src="missing.js"></script>','<script src="src/theme.css"></script>']) {
   assert.throws(() => bundleFiles({...entry,'index.html':bad}));
 }
-assert.throws(() => bundleFiles({'index.html':'<script src="large.js"></script>'.repeat(5),'large.js':' '.repeat(52000)}));
+assert.throws(() => bundleFiles({'index.html':'<script src="large.js"></script>'.repeat(5),'large.js':' '.repeat(235000)}));
 console.log('PASS portable project paths, size limits, deferred scripts, local CSS and JS, escaped literals and missing dependencies');

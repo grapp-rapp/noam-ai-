@@ -1,5 +1,5 @@
-// Browser-local Qwen inference. Model files are consumed as Blobs, never uploaded.
-const CDN='https://cdn.jsdelivr.net/npm/@wllama/wllama@3.8.1/esm';
+// Browser-local GGUF inference. Model files are consumed as Blobs, never uploaded.
+const CDN=typeof location==='undefined'?'./vendor/wllama':location.origin+'/vendor/wllama';
 const MODEL='https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct-GGUF/resolve/main/qwen2.5-coder-1.5b-instruct-q2_k.gguf';
 const EXPECTED=752880192;
 const SAVED_MODEL='rappforge-qwen2.5-coder-1.5b-instruct-q2_k-v1.gguf';
@@ -112,7 +112,7 @@ export class GGUFEngine {
   const weights=data.file||saved||await this.download(signal,adapter?'webgpu':'wasm');
   signal.throwIfAborted();
   // Overlap an optional first-time write with initialization on the worker.
-  const storage=data.savedId?'cached':data.file?'file':saved?'cached':data.remember?saveWeights(weights,signal):'temporary';
+  const storage=data.transient?'temporary':data.savedId?'cached':data.file?'file':saved?'cached':data.remember?saveWeights(weights,signal):'temporary';
   // Reuse downloaded bytes when the graphics adapter fails initialization.
   const tryDevice=async(device)=>{
    const gpu=device==='webgpu';
@@ -123,9 +123,9 @@ export class GGUFEngine {
    await runtime.loadModel([weights],{n_ctx:4096,n_parallel:1,n_batch:128,n_ubatch:128,n_threads:threads,n_gpu_layers:gpu?9999:0,warmup:false});
    signal.throwIfAborted();
    this.emit('progress',{stage:'warmup',device,message:'Checking local inference…'});
-   await checkInference(runtime,signal,!!data.file&&!data.savedId);
+   await checkInference(runtime,signal,!!data.file&&!data.savedId&&!data.transient);
    signal.throwIfAborted();
-   return {id:'balanced',device,storage:await storage,dtype:data.savedId==='tiny'?'GGUF Q8_0':data.file&&!data.savedId?'Local GGUF':'GGUF Q2_K',threads:runtime.isMultithread()?runtime.getNumThreads():1};
+   return {id:data.savedId||(data.transient?'tiny':'balanced'),device,storage:await storage,dtype:data.transient||['deepseek','smollm','granite'].includes(data.savedId)?'GGUF Q4_K_M':data.savedId==='tiny'?'GGUF Q8_0':data.file&&!data.savedId?'Local GGUF':'GGUF Q2_K',threads:runtime.isMultithread()?runtime.getNumThreads():1};
   };
   try{return await tryDevice(adapter?'webgpu':'wasm')}
   catch(e){

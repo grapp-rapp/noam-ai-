@@ -15,7 +15,7 @@ header,nav,section,footer,.brand{display:flex;align-items:center;gap:12px}
 header,footer{justify-content:space-between;padding:22px 0}
 .brand{font-size:19px;font-weight:700;letter-spacing:-.6px}
 a,button,select{font:inherit;color:inherit;text-decoration:none;cursor:pointer}
-nav{gap:4px;border-radius:14px;padding:4px;background:#181f2c}
+nav{flex-wrap:wrap;gap:4px;border-radius:14px;padding:4px;background:#181f2c}
 nav a,.action,button,select{display:block;padding:9px 15px;border-radius:10px;font-weight:600;font-size:14px;border:1px solid transparent}
 nav a{color:#adbacc}
 [aria-current=page],select,button,.action{background:#283244;color:white}
@@ -42,7 +42,7 @@ footer{font-size:13px;flex-wrap:wrap;border-top:1px solid #253040;margin-top:4vh
 <body>
 <header>
 <a class="brand" href="./"><img src="./icon.svg" width="32" height="32" alt="">RappForge AI</a>
-<nav aria-label="Play another game"><a id="tiny" href="?model=tiny">Starlit Catch</a><a id="balanced" href="?model=balanced">Prism Drift</a></nav>
+<nav aria-label="Play another game"><a id="deepseek" href="?model=deepseek">DeepSeek</a><a id="granite" href="?model=granite">Granite</a><a id="smollm" href="?model=smollm">SmolLM2</a><a id="tiny" href="?model=tiny">Starlit Catch</a><a id="balanced" href="?model=balanced">Prism Drift</a></nav>
 </header>
 <main>
 <article><iframe title="Playable game" sandbox="allow-scripts"></iframe></article>
@@ -57,22 +57,24 @@ footer{font-size:13px;flex-wrap:wrap;border-top:1px solid #253040;margin-top:4vh
 <pre tabindex="0"></pre>
 </details>
 <p id="result"></p>
-<p>RappForge supplied the canvas, background, keyboard and touch events, game loop, menus and file structure. The model coded the gameplay and drew the moving objects.</p>
-<p>These are saved runs after revising the prompts. Times exclude setup and earlier attempts. Your device may take longer.</p>
+<p>RappForge supplies the canvas, artwork, controls, menus and game loop. The model wrote the JavaScript functions in src/.</p>
+<p>These are saved runs. DeepSeek, Granite and SmolLM2 used the same star-catching request. SmolLM2 needed more explicit movement and scoring instructions. Times exclude setup and earlier attempts. Your device may take longer.</p>
 </aside>
 </main>
 <footer><span>RappForge AI · Created by Noam Rapp</span><a href="./">Open the studio ↗</a></footer>
 <script type="module">
-import {runs} from './project-runs.mjs?v=16';
-import {outline,requestFunction,functionSource} from './project-gen.mjs?v=16';
-import {shellFiles} from './canvas-shell.mjs?v=16';
-import {bundleFiles} from './project-files.mjs?v=16';
-import {buildPreview} from './engine.mjs?v=13';
+import {runs} from './project-runs.mjs?v=17';
+import {outline,requestFunction,functionSource} from './project-gen.mjs?v=17';
+import {shellFiles} from './canvas-shell.mjs?v=17';
+import {bundleFiles} from './project-files.mjs?v=17';
+import {buildPreview} from './engine.mjs?v=17';
 import {makeZip} from './zip.mjs';
 const $=sel=>document.querySelector(sel);
-const id=new URLSearchParams(location.search).get('model')==='balanced'?'balanced':'tiny';
-const demo=runs[id],plan=outline(demo.brief),files=shellFiles(plan);
+const choice=new URLSearchParams(location.search).get('model');
+const id=Object.hasOwn(runs,choice)?choice:'tiny';
+const demo=runs[id],plan=outline(demo.brief,id),files=shellFiles(plan);
 files['brief.txt']=demo.brief;
+if(plan.motion)files['plan.txt']=plan.motion.outline;
 for(const part of plan.steps){
  const req=requestFunction(plan,part,files);
  files[part.file]=functionSource(req,demo.out.find(x=>x.file===part.file).text);
@@ -85,7 +87,7 @@ $('h1').textContent=plan.title;
 $('#model').textContent=demo.model;
 $('#guide').textContent=plan.guide;
 $('#result').textContent=demo.model+' wrote '+demo.out.length+' JavaScript function bodies in '+demo.seconds+' seconds on a test CPU using llama.cpp. The ZIP contains '+Object.keys(files).length+' files. Extract it and open index.html to play offline.';
-$('#remix').href='./?brief='+id;
+$('#remix').href='./?brief='+id+(['deepseek','smollm','granite'].includes(id)&&location.protocol==='https:'?'&models=1&pick='+id:'');
 const selector=$('#file');
 for(const path of ['brief.txt',...plan.steps.map(p=>p.file),...Object.keys(files).filter(p=>p!=='brief.txt'&&!p.startsWith('src/'))])selector.add(new Option(path,path));
 selector.onchange=()=>{$('pre').textContent=files[selector.value];$('pre').scrollTop=0};

@@ -1,0 +1,57 @@
+#settings{width:min(498px,94vw)}
+#settings .dialog-top{margin-bottom:14px}
+#settings .model-row{padding:11px 12px}
+#settings summary{cursor:pointer;font-size:13px;font-weight:550;color:#42544e}
+#settings details{margin:13px 0}
+#settings details[open]>summary{margin-bottom:12px}
+#modelHelp,#computeSettings{padding-top:13px;border-top:1px solid var(--line)}
+#modelHelp a,#localSetup a,#quickLoad{color:#087461;text-decoration:underline;text-underline-offset:3px;font-weight:650}
+#modelHelp .model-links,#modelHelp .model-actions{margin:10px 0;font-size:14px}
+#modelHelp .model-actions button{font-size:13px}
+#transferBox{padding:12px 14px;border-radius:12px;background:#ecf7f3;margin-bottom:10px;font-size:13px}
+.setup-row,.lite-load{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.setup-row button{flex-shrink:0;padding:5px 9px;background:white}
+#transferBar{display:block;width:100%;accent-color:#087461;height:10px;margin:8px 0 0}
+#modelStatus:not(:empty){padding:10px 12px;background:#eff6f4;border-radius:10px}
+#modelStatus.problem{color:#843c16;background:#fff2e7}
+#settings .lite-load{display:flex;margin:13px 0;flex-wrap:wrap;gap:4px}
+#quickLoad{font-size:14px;padding:2px 0;background:none;border:0}
+#instantInstead{width:100%;font-size:13px}
+#settings .model-actions{margin-top:12px;gap:7px}
+#settings[open] .model-options>label:has(input:disabled){opacity:.7}
+#settings details:last-child{margin-bottom:0}
+#settings #bothSetup{margin-top:12px}
+#settings #bothBtn{white-space:nowrap}
+@media(max-height:740px),(max-width:480px){#settings{padding:17px}#settings .model-row{padding:9px}#settings #bothSetup{padding:9px}#settings #bothSetup b{font-size:13px}#settings .dialog-top{margin-bottom:8px}}
+#extraModels{background:#f3f7f6;padding:12px;border-radius:12px}
+#settings #extraModels>summary{font-size:14px;font-weight:650;color:#086551}
+#extraModels .model-options{margin-top:10px}
+#extraModels .model-row{background:white}
+#extraModels .model-row:has(input:checked){background:#ecf8f4}
+#extraModels a{color:#075c50;text-decoration:underline}
+#moreFiles{flex-wrap:wrap;gap:5px 14px}
+#stylePicker{padding:7px 9px}
+#stylePicker select{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+@media(max-width:435px){.composer-foot{gap:4px}.mode-pick{font-size:12px;padding:7px 8px;gap:2px}.mode-pick .mode-icon{display:none}#stylePicker{padding:7px 5px}#stylePicker>svg{width:12px}}
+#chatRun{margin-bottom:0;padding-bottom:0}
+#chatRun:has(> :not([hidden])){padding:2px 0 20px}
+#chatRun .progress{margin:0 0 8px;display:flex;position:sticky;top:0;z-index:2}
+#chatRun .progress[hidden]{display:none}
+#chatRun .progress span:nth-child(2){overflow-wrap:anywhere}
+#chatRun .progress button{flex:none}
+.code-output,#recovery{border:1px solid #d9e3de;background:#f7f9f8;border-radius:14px;overflow:hidden;margin:12px 0;min-width:0}
+.code-output pre{background:#f7f9f8;font:13px/1.6 ui-monospace,Consolas,monospace;max-height:min(42dvh,420px);padding:14px 16px;border-top:1px solid #dfe7e3;border-radius:0;margin:0;white-space:pre;overflow:auto;color:#183b38;tab-size:2}
+.code-tools{display:flex;align-items:center;flex-wrap:wrap;gap:6px;padding:9px 12px;min-width:0;font-size:12px}
+.code-tools select,.code-tools b{width:auto;flex:1 1 auto;min-width:0;max-width:100%;overflow-wrap:anywhere;font-size:12px}
+.code-tools select{padding:5px;background:white;border-radius:6px}
+.code-action{border-radius:8px;background:#fff;font:580 12px/1.4 'DM Sans',system-ui,sans-serif;border:1px solid #d6e2dc;color:#125747;padding:6px 9px;white-space:nowrap}
+.code-action:hover{background:#e2efea}
+#draftWarning{color:#9a4310;font-size:13px}
+#recovery{padding:13px 15px;font-size:14px}
+#recovery p{margin:6px 0;color:#56675f}
+#recovery .code-tools{padding-left:0}
+#resumeBuild{background:#097966;color:white}
+#codeTab .editor-head{flex-wrap:wrap}
+#codeTab #saveSelected,#codeTab #copyCode{flex-shrink:0;padding:5px 9px;font-size:12px}
+#settings>.model-actions{position:sticky;bottom:-26px;z-index:2;background:white;box-shadow:0 -7px 10px -9px #1f4c3c45;padding:10px 0}
+@media(max-width:650px){#settings>.model-actions{bottom:-20px}}

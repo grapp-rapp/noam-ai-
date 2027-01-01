@@ -18,6 +18,7 @@
 <meta name="author" content="Noam Rapp">
 <link rel="stylesheet" href="./project-editor.css?v=16">
 <link rel="stylesheet" href="./google-signin.css?v=16">
+<link rel="stylesheet" href="./download-help.css?v=17">
 </head>
 <body>
 <svg class="sprite" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><defs><symbol id="ico-MonitorDown" viewBox="0 0 24 24"><path d="M12 13V7"/><path d="m15 10-3 3-3-3"/><rect width="20" height="14" x="2" y="3" rx="2"/><path d="M12 17v4"/><path d="M8 21h8"/></symbol><symbol id="ico-ArrowRight" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></symbol><symbol id="ico-PanelLeft" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/></symbol><symbol id="ico-SquarePen" viewBox="0 0 24 24"><path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.375 2.625a1 1 0 0 1 3 3l-9.013 9.014a2 2 0 0 1-.853.505l-2.873.84a.5.5 0 0 1-.62-.62l.84-2.873a2 2 0 0 1 .506-.852z"/></symbol><symbol id="ico-Search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></symbol><symbol id="ico-FolderOpen" viewBox="0 0 24 24"><path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"/></symbol><symbol id="ico-Import" viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m8 11 4 4 4-4"/><path d="M8 5H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-4"/></symbol><symbol id="ico-Settings2" viewBox="0 0 24 24"><path d="M14 17H5"/><path d="M19 7h-9"/><circle cx="17" cy="17" r="3"/><circle cx="7" cy="7" r="3"/></symbol><symbol id="ico-Ellipsis" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></symbol><symbol id="ico-ChevronDown" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol><symbol id="ico-Pencil" viewBox="0 0 24 24"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></symbol><symbol id="ico-Eraser" viewBox="0 0 24 24"><path d="M21 21H8a2 2 0 0 1-1.42-.587l-3.994-3.999a2 2 0 0 1 0-2.828l10-10a2 2 0 0 1 2.829 0l5.999 6a2 2 0 0 1 0 2.828L12.834 21"/><path d="m5.082 11.09 8.828 8.828"/></symbol><symbol id="ico-Trash2" viewBox="0 0 24 24"><path d="M10 11v6"/><path d="M14 11v6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></symbol><symbol id="ico-PanelRight" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M15 3v18"/></symbol><symbol id="ico-Download" viewBox="0 0 24 24"><path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/></symbol><symbol id="ico-Upload" viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m17 8-5-5-5 5"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/></symbol><symbol id="ico-Plus" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></symbol><symbol id="ico-Gamepad2" viewBox="0 0 24 24"><line x1="6" x2="10" y1="11" y2="11"/><line x1="8" x2="8" y1="9" y2="13"/><line x1="15" x2="15.01" y1="12" y2="12"/><line x1="18" x2="18.01" y1="10" y2="10"/><path d="M17.32 5H6.68a4 4 0 0 0-3.978 3.59c-.006.052-.01.101-.017.152C2.604 9.416 2 14.456 2 16a3 3 0 0 0 3 3c1 0 1.5-.5 2-1l1.414-1.414A2 2 0 0 1 9.828 16h4.344a2 2 0 0 1 1.414.586L17 18c.5.5 1 1 2 1a3 3 0 0 0 3-3c0-1.545-.604-6.584-.685-7.258-.007-.05-.011-.1-.017-.151A4 4 0 0 0 17.32 5z"/></symbol><symbol id="ico-ArrowUp" viewBox="0 0 24 24"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></symbol><symbol id="ico-ChevronRight" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol><symbol id="ico-ArrowUpRight" viewBox="0 0 24 24"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></symbol><symbol id="ico-Copy" viewBox="0 0 24 24"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></symbol><symbol id="ico-ExternalLink" viewBox="0 0 24 24"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></symbol><symbol id="ico-Undo2" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11"/></symbol><symbol id="ico-RotateCw" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></symbol><symbol id="ico-Maximize" viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></symbol><symbol id="ico-X" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol><symbol id="ico-MessageSquare" viewBox="0 0 24 24"><path d="M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z"/></symbol><symbol id="ico-Folder" viewBox="0 0 24 24"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></symbol><symbol id="ico-Sparkles" viewBox="0 0 24 24"><path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z"/><path d="M20 2v4"/><path d="M22 4h-4"/><circle cx="4" cy="20" r="2"/></symbol><symbol id="ico-CodeXml" viewBox="0 0 24 24"><path d="m18 16 4-4-4-4"/><path d="m6 8-4 4 4 4"/><path d="m14.5 4-5 16"/></symbol><symbol id="ico-ChevronLeft" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol><symbol id="ico-ArrowDown" viewBox="0 0 24 24"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></symbol><symbol id="ico-Play" viewBox="0 0 24 24"><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"/></symbol><symbol id="ico-Check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol><symbol id="ico-FileCode2" viewBox="0 0 24 24"><path d="M4 12.15V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.706.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2h-3.35"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/><path d="m5 16-3 3 3 3"/><path d="m9 22 3-3-3-3"/></symbol><symbol id="ico-ArrowLeft" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></symbol></defs></svg>
@@ -90,9 +91,14 @@
     </div>
     <div class="scroll" id="chatScroll">
       <div id="messages" class="messages" aria-live="polite"></div>
+      <div id="chatRun" class="messages"><div id="buildProgress" class="progress" hidden><span class="spinner"></span><span id="progressText"></span><button id="cancelBtn">Cancel</button></div>
+        <div id="draftWarning" hidden>Browser storage is full. Download your draft now to keep a copy.</div>
+        <div id="streamBox" class="code-output" hidden><div class="code-tools"><b id="streamName">index.html</b><button id="streamDownload" class="code-action">Download file</button><button id="liveZip" class="code-action">Draft ZIP</button></div><pre id="streamText" dir="ltr"></pre></div>
+        <div id="recovery" hidden><b>Unfinished game</b><p id="recoverText"></p><div class="code-tools"><button id="resumeBuild" class="code-action">Resume</button><button id="draftZip" class="code-action">Download draft</button><button id="discardDraft" class="code-action">Discard</button></div></div>
+      </div>
     </div>
-    <div class="composer-wrap"><div id="modelBanner" class="model-banner" hidden><div><strong id="modelBannerTitle">Preparing AI</strong><small id="modelBannerText"></small></div><button id="modelBannerCancel" class="outline">Stop setup</button></div><div id="buildProgress" class="progress" hidden><span class="spinner"></span><span id="progressText"></span><button id="cancelBtn">Cancel</button></div>
-      <div id="refineBanner" class="model-banner refinement" hidden><div><strong>Game refinement</strong><small id="refineMessage"></small></div><div class="refine-actions"><button id="stopRefinement" class="outline">Stop</button><button id="applyRefinement" class="primary" hidden>Apply AI refinement</button></div></div><div id="streamBox" class="stream-box" hidden><small>Writing code</small><pre id="streamText"></pre></div><form id="composer" class="composer"><div class="attachment-chip" id="attachmentChip" hidden><span id="attachmentName"></span><button id="clearAttachment" type="button" aria-label="Remove attachment">×</button></div>
+    <div class="composer-wrap"><div id="modelBanner" class="model-banner" hidden><div><strong id="modelBannerTitle">Preparing AI</strong><small id="modelBannerText"></small></div><button id="modelBannerCancel" class="outline">Stop setup</button></div>
+      <div id="refineBanner" class="model-banner refinement" hidden><div><strong>Game refinement</strong><small id="refineMessage"></small></div><div class="refine-actions"><button id="stopRefinement" class="outline">Stop</button><button id="applyRefinement" class="primary" hidden>Apply AI refinement</button></div></div><form id="composer" class="composer"><div class="attachment-chip" id="attachmentChip" hidden><span id="attachmentName"></span><button id="clearAttachment" type="button" aria-label="Remove attachment">×</button></div>
 
         <textarea id="prompt" dir="auto" placeholder="Describe your game…" maxlength="12000" rows="1" aria-label="Message"></textarea>
         <div class="composer-foot">
@@ -100,13 +106,14 @@
           <label class="mode-pick"><span class="mode-icon"><svg aria-hidden="true" class="ico"><use href="#ico-Gamepad2"/></svg></span><span id="modeName">AI project</span><svg aria-hidden="true" class="ico"><use href="#ico-ChevronDown"/></svg>
            <select id="mode" aria-label="Generation mode"><option value="project">AI project</option><option value="ai">AI coding</option><option value="instant">Instant game</option><option value="game">Template + AI</option><option value="chat">Ask AI</option></select>
           </label>
+          <label id="stylePicker" class="mode-pick" title="Game scenery"><span id="styleName">Scene</span><svg aria-hidden="true" class="ico"><use href="#ico-ChevronDown"/></svg><select id="sceneStyle" aria-label="Game scenery"><option value="auto">Auto scene</option><option value="forest">Forest</option><option value="city">City</option><option value="retro">Retro</option></select></label>
           <button class="send" id="send" type="submit" title="Build" aria-label="Build"><svg aria-hidden="true" class="ico"><use href="#ico-ArrowUp"/></svg></button>
         </div>
       </form>
       <div class="footnote" id="footnote"></div><div class="notice-ai">RappForge is AI. It can make mistakes.</div>
     </div>
     <div id="scratchIdeas" class="inspire" hidden>
-      <div class="sample-head"><b>Build from scratch</b><div class="game-choices"><a href="./projects" target="_blank" rel="noopener">Play both tests ↗</a></div></div>
+      <div class="sample-head"><b>Build from scratch</b><div class="game-choices"><a href="./projects" target="_blank" rel="noopener">Play AI demos ↗</a></div></div>
       <div class="brief-grid"><button data-brief="tiny"><i>✦</i><span>Starlit Catch<small>Write a catching game</small></span></button><button data-brief="balanced"><i>➤</i><span>Prism Drift<small>Write a dodging game</small></span></button></div>
     </div>
     <div class="inspire" id="inspire">
@@ -125,7 +132,7 @@
         <div class="empty" id="empty">Build a program to preview it here.</div>
         <iframe id="preview" title="Sandboxed game preview" sandbox="allow-scripts" referrerpolicy="no-referrer" hidden></iframe>
       </div>
-      <div class="editor-tab" id="codeTab" hidden><div class="editor-head"><span><i></i> index.html</span><div id="projectFiles" hidden></div><button id="copyCode" class="outline" disabled>Copy code</button></div><textarea id="source" spellcheck="false" placeholder="Generated game source appears here…" aria-label="Game code editor"></textarea></div>
+      <div class="editor-tab" id="codeTab" hidden><div class="editor-head"><span><i></i> index.html</span><div id="projectFiles" hidden></div><button type="button" class="outline" id="saveSelected">Save file</button><button id="copyCode" class="outline" disabled>Copy code</button></div><textarea id="source" spellcheck="false" placeholder="Generated game source appears here…" aria-label="Game code editor"></textarea></div>
       <div class="console-tab" id="consoleTab" hidden><pre id="consoleOutput">Run a game to inspect errors.</pre><button id="repair" class="outline" disabled>Ask AI to repair errors</button></div>
     </div>
     <footer class="studio-footer"><span id="fileStatus">No game yet</span><span><i class="status-dot"></i> <span id="previewStatus">Browser sandbox</span></span></footer>
@@ -134,26 +141,57 @@
 </main>
 </div>
 <input type="file" id="attachInput" accept=".txt,.md,.json,.js,.ts,.py,.html,.css,.csv,.xml,.glsl,.c,.cpp,.cs,.java" hidden><input type="file" id="importInput" accept=".html,.htm,text/html" hidden>
-<dialog id="settings">
-  <div class="dialog-top"><div><h2>Local AI</h2><p id="setupDescription">Choose one model to run on this computer.</p></div><button id="closeSettings" class="icon" aria-label="Close settings">×</button></div>
-  <div id="bothSetup"><div><b>Keep both models on this device</b><small id="shelfStatus">One download · 1.43 GB · switch anytime</small></div><button type="button" class="outline" id="bothBtn">Prepare both</button></div>
-  <div class="model-options">
-    <label class="model-row"><input type="radio" name="model" value="tiny" checked><span><b>Qwen Coder 0.5B</b><small>Faster on laptops · 555–862 MB</small></span><span class="tag">Fast</span></label>
-    <label class="model-row"><input type="radio" name="model" value="balanced"><span><b>Qwen Coder 1.5B</b><small>Larger model · 753 MB</small></span><span class="tag">Quality</span></label>
-
-    <label class="model-row"><input type="radio" name="model" value="native"><span><b>Windows runner</b><small>Optional local CPU acceleration</small></span><span class="tag">PC</span></label>
-    <label class="model-row"><input type="radio" name="model" value="file"><span><b>Use a local GGUF model</b><small>For more powerful PCs with larger coding models</small></span></label>
+<dialog id="settings" aria-labelledby="modelTitle">
+  <div class="dialog-top"><div><h2 id="modelTitle">Local AI</h2><p id="setupDescription">Choose a model to run on your computer.</p></div><button id="closeSettings" class="icon" aria-label="Close settings">×</button></div>
+  <div class="setup-track" id="transferBox" hidden>
+   <div class="setup-row"><b id="transferText" role="status">Starting download…</b><button type="button" id="stopTransfer" class="outline">Stop</button></div>
+   <progress id="transferBar" aria-label="Current model progress" max="100"></progress>
   </div>
-  <div id="localSetup" hidden><a href="./RappForge-Local.cmd" download>Download Windows launcher</a><p>Run it on a Windows x64 PC. Choose 1 or 2 and leave its window open. The first download uses about 0.8 GB. This is separate from the browser copies.</p>
-  <label>Temporary local key<input type="password" autocomplete="off" id="runnerKey" maxlength="64" spellcheck="false" placeholder="Paste the key from your launcher"></label>
-  <p>Only sent to the runner on this PC. Allow local network access if prompted.</p></div>
-  <div id="rememberBox" hidden><label class="model-notice"><input type="checkbox" id="rememberModel"> Keep 1.5B on this device for faster starts (753 MB)</label></div>
-  <div id="fileModel" hidden><label>Choose a compatible GGUF Instruct file<input type="file" id="ggufFile" accept=".gguf"></label><p>The file stays on your PC. Larger models need more RAM. Compatibility depends on your file and browser.</p></div>
-  <label class="device-label">Compute <select id="device"><option value="auto" selected>Automatic · GPU first</option><option value="wasm">Multi-core CPU fallback</option><option value="webgpu">WebGPU only</option></select></label>
-  <div class="model-notice">Automatic tries your GPU first. After setup, the last saved model loads when you open the studio. Use Clear AI downloads to free space.</div><div class="model-meter" id="modelMeter" hidden><div id="modelMeterBar"></div></div>
-  <div id="modelStatus" class="model-status" role="status">You can keep building while the model loads.</div>
-  <div class="model-actions"><button id="loadModel" class="primary">Download & activate</button><button id="unloadModel" class="outline">Unload AI</button></div><div class="model-notice" id="modelStorage"></div><button id="clearModels" class="outline">Clear AI downloads</button>
-  <div class="model-links"><a href="https://huggingface.co/onnx-community/Qwen2.5-Coder-0.5B-Instruct" target="_blank" rel="noopener noreferrer">Model source ↗</a><a href="https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct-GGUF" target="_blank" rel="noopener noreferrer">1.5B source ↗</a></div>
+  <div id="modelStatus" class="model-status" role="status"></div><div class="model-meter" id="modelMeter" hidden><div id="modelMeterBar"></div></div>
+  <details id="extraModels"><summary>More local AI models</summary>
+   <p>Pick one. Each runs on this device with no daily request cap. Larger downloads need more free space and RAM.</p>
+   <div class="model-options">
+   <label class="model-row"><input type="radio" name="model" value="deepseek"><span><b>DeepSeek Coder 1.3B</b><small>874 MB · programming · mradermacher GGUF</small></span><span class="tag">Code</span></label>
+   <label class="model-row"><input type="radio" name="model" value="smollm"><span><b>SmolLM2 1.7B</b><small>1.06 GB · chat and simple code</small></span></label>
+   <label class="model-row"><input type="radio" name="model" value="granite"><span><b>IBM Granite 3.3 2B</b><small>1.55 GB · larger PCs · chat and code</small></span></label>
+   </div>
+   <p id="licenseInfo" hidden>Review the <a target="_blank" rel="noopener noreferrer" href="https://huggingface.co/deepseek-ai/deepseek-coder-1.3b-instruct/blob/e063262dac8366fc1f28a4da0ff3c50ea66259ca/LICENSE">DeepSeek license and usage restrictions</a> before downloading.</p>
+   <p id="modelSize"></p>
+  </details>
+  <div id="bothSetup"><div><b>Save both Qwen models</b><small id="shelfStatus">1.43 GB · switch anytime</small></div><button type="button" class="outline" id="bothBtn">Prepare both</button></div>
+  <div class="model-options">
+    <label class="model-row"><input type="radio" name="model" value="tiny" checked><span><b>Qwen Coder 0.5B</b><small>676 MB · best for slower PCs</small></span><span class="tag">Fast</span></label>
+    <label class="model-row"><input type="radio" name="model" value="balanced"><span><b>Qwen Coder 1.5B</b><small>753 MB · takes longer to generate</small></span><span class="tag">Larger</span></label>
+  </div>
+  <div id="rememberBox" hidden><input type="checkbox" id="rememberModel" checked></div>
+  <details id="otherEngines"><summary>Windows runner or a file on your PC</summary>
+   <div class="model-options">
+    <label class="model-row"><input type="radio" name="model" value="native"><span><b>Windows runner</b><small>Connect to the optional local server</small></span></label>
+    <label class="model-row"><input type="radio" name="model" value="file"><span><b>Use a GGUF file</b><small>Run directly from disk without saving a second copy</small></span></label>
+    <label class="model-row"><input type="radio" name="model" value="compat"><span><b>Use the earlier 0.5B engine</b><small>ONNX · use an existing browser cache or download 555–862 MB</small></span></label>
+   </div>
+   <div id="localSetup" hidden><a href="./RappForge-Windows.zip" download>Download Windows launcher ZIP</a><p>Extract it and open RappForge-Local.cmd on a Windows x64 PC. Choose 1 or 2 and leave the window open. This setup downloads about 0.8 GB separately.</p>
+    <label>Temporary local key<input type="password" autocomplete="off" id="runnerKey" maxlength="64" spellcheck="false" placeholder="Paste the key from your launcher"></label>
+    <p>Only sent to the runner on this PC. Allow local network access if prompted.</p></div>
+   <div id="fileModel" hidden><label>Choose a trusted single GGUF Instruct model<input type="file" id="ggufFile" accept=".gguf"></label><p>This file stays on this device. Large models may need more RAM.</p></div>
+  </details>
+  <div class="model-actions"><button id="loadModel" class="primary">Save &amp; start 0.5B</button><button id="unloadModel" class="outline">Unload AI</button></div>
+  <p class="lite-load"><button type="button" id="quickLoad">Run 0.5B once · 491 MB</button><span>Skip saving the model</span></p>
+  <button id="instantInstead" class="outline" type="button">Use Instant game without AI downloads</button>
+  <details id="modelHelp">
+   <summary>Download stuck? Try a file instead</summary>
+   <p>Use a regular Chrome or Edge window. Saving both takes 1.43 GB and needs about 2.2 GB free during setup. Retry to continue a saved download.</p>
+   <p>Or download a model directly. Choose a file below to use it in the studio.</p>
+   <div class="model-links"><a id="getTiny" target="_blank" rel="noopener noreferrer">0.5B · 676 MB ↗</a><a id="getBalanced" target="_blank" rel="noopener noreferrer">1.5B · 753 MB ↗</a></div>
+   <div class="model-links" id="moreFiles"></div><div class="model-actions"><button type="button" class="outline" id="useFile">Use from disk</button><button type="button" class="outline" id="importBtnAI">Save in browser</button></div>
+   <input type="file" accept=".gguf" id="importModelFile" hidden>
+  </details>
+  <details id="computeSettings">
+   <summary>Performance and storage</summary>
+   <label class="device-label">Compute <select id="device"><option value="auto" selected>Automatic · GPU first</option><option value="wasm">Multi-core CPU fallback</option><option value="webgpu">WebGPU only</option></select></label>
+   <p>After setup, the last saved model loads when you open the studio. Unload AI to stop automatic loading.</p>
+   <div class="model-notice" id="modelStorage"></div><button id="clearModels" class="outline">Clear AI downloads</button>
+  </details>
 </dialog>
 <dialog id="downloadDialog">
  <div class="dialog-top"><div><h2>Download program</h2><p>Take your project anywhere.</p></div><button id="closeDownload" class="icon" aria-label="Close download">×</button></div>
@@ -193,7 +231,7 @@
  <div id="accountStatus" class="model-status" role="status"></div>
 </dialog>
 <dialog id="renameDialog"><form method="dialog" id="renameForm"><div class="dialog-top"><h2>Rename project</h2><button class="icon" id="cancelRename" type="button" aria-label="Cancel rename"><svg aria-hidden="true" class="ico"><use href="#ico-X"/></svg></button></div><input id="projectNameInput" type="text" aria-label="Project name" maxlength="80" required><button class="primary">Save name</button></form></dialog>
-<script type="module" src="auth-client.mjs?v=16"></script>
+<script type="module" src="auth-client.mjs?v=17"></script>
 <script type="module" src="./install.mjs?v=15"></script>
 </body>
 </html>

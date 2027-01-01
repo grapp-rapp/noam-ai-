@@ -55,9 +55,9 @@ export function extractHTML(text){
  let start=text.search(/<!doctype\s+html\b[^>]*>|<html\b[^>]*>/i);
  if(start<0)throw Error('The AI did not return a complete HTML game. Try a smaller, clearer prompt.');
  let tail=text.slice(start),end=tail.search(/<\/html\s*>/i);
- if(end<0)throw Error('The model ran out of space before finishing the file. Try a simpler game or split the task.');
+ if(end<0)throw Error('The page is incomplete. Resume the draft or download it to keep the source.');
  let output=tail.slice(0,end+tail.slice(end).match(/<\/html\s*>/i)[0].length);
- if(output.length>250000||!/<(?:body|script)\b/i.test(output))throw Error('The response is too large or has no page content.');
+ if(output.length>1150000||!/<(?:body|script)\b/i.test(output))throw Error('The response is too large or has no page content.');
  return output;
 }
 // These are reminders, never a claim that runtime behavior is verified.
@@ -71,7 +71,7 @@ export function reviewProgram(html,brief){
 }
 export function makePrompt(prompt,source,errors=[]){
  const system='Write one short complete HTML file only. Use inline CSS and JavaScript. No external assets, network or music. Use original designs. For games implement controls, scoring, win or loss checks and restart. Finish with </html>.';
- if(source&&source.length>13000)throw Error('This project is too long for a small local model. Use a shorter custom game or export and edit the source.');
+ if(source&&source.length>13000)throw Error('This project is too long for a small local model. In Code, highlight the part you want to change and resend your request.');
  return [{role:'system',content:system},{role:'user',content:source?'Revise this complete program per the request, preserving existing features. Return the entire updated HTML.\nRequest: '+prompt+'\nPreview errors: '+errors.slice(0,8).join('\n').slice(0,1500)+'\nCurrent HTML:\n'+source:'Create a complete original browser program based on this brief:\n'+prompt.slice(0,10000)}];
 }
 export function buildPreview(html, token){

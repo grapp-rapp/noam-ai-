@@ -21,7 +21,7 @@ export function createWorkspace({store,auth,origin='https://rappforge-game-lab.v
    if(!w||!Array.isArray(w.projects)||w.projects.length>12||typeof w.currentId!=='string'||!(revision===null||typeof revision==='string'&&revision.length<=256))return response(400,{error:'Invalid workspace.'});
    const ids=new Set();
    for(const p of w.projects){
-    if(!p||typeof p.id!=='string'||p.id.length>100||ids.has(p.id)||typeof p.name!=='string'||p.name.length>80||typeof p.html!=='string'||p.html.length>250000||!Array.isArray(p.messages)||p.messages.length>36||!Array.isArray(p.versions)||p.versions.length>3)return response(400,{error:'Invalid project data.'});
+    if(!p||typeof p.id!=='string'||p.id.length>100||ids.has(p.id)||typeof p.name!=='string'||p.name.length>80||typeof p.html!=='string'||p.html.length>1150000||!Array.isArray(p.messages)||p.messages.length>36||!Array.isArray(p.versions)||p.versions.length>3)return response(400,{error:'Invalid project data.'});
     ids.add(p.id);
    }
    if(!ids.has(w.currentId))return response(400,{error:'Select a valid project.'});

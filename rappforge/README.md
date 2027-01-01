@@ -1,4 +1,4 @@
-# RappForge AI 7.0
+# RappForge AI 8.0
 
 Created by Noam Rapp. RappForge is AI. It can make mistakes.
 
@@ -8,20 +8,30 @@ Sign in with your RappForge username. Guest mode stores projects in this browser
 
 ## Build a game across multiple files
 
-1. [Open AI setup](https://rappforge-game-lab.vercel.app/?prepare=1). Sign in or choose guest.
-2. Click **Prepare both** once to store both local models in this browser profile. It needs 1.43 GB for weights plus runtime files and free working space. Keep the tab open. Downloads are verified against pinned file digests. The 0.5B model starts when both files are ready.
+1. [Open model setup](https://rappforge-game-lab.vercel.app/?models=1) and choose a username or guest. Pick one model. For coding, try **Save & start DeepSeek Coder 1.3B**. Review its model license in the panel.
+2. Use a normal Chrome or Edge window. The first download takes time. If interrupted, select the same model to reuse its saved blocks where available. Verification needs temporary space. For less storage, use [Run 0.5B once](https://rappforge-game-lab.vercel.app/?quick=1) or open a GGUF from disk.
 3. On future visits the last saved model loads automatically after you enter the studio. Switch using the model name at the top, select a different model and click **Activate saved model**. Only one runs at a time. Browser data removal or eviction can require another download. Unload AI stops automatic loading until you activate a saved model again.
 4. Choose **AI project**. Describe the game, how to control it and how to win. To try a tested prompt choose Starlit Catch or Prism Drift. Edit the brief before sending. For more control, put each instruction on its own line starting with Title, Guide, Start, Input, Step, End or Draw, followed by a colon. Include one Start and at least one Draw. Repeat Step or Draw for more files.
 5. Click **Launch** to play. In **Code**, select a file before asking for changes. Download ZIP includes the full folder, while HTML bundles the project into one page. Review the files, extract the ZIP and open index.html to play locally.
 
-The local model completes empty JavaScript functions for game state, input, simulation, outcomes and drawing. Each function has its own file. The studio supplies a shared canvas host, background, game loop, score display, keyboard and touch events, launch, pause and restart. No prewritten game rules or demo output go into these completions. The editor supports up to 96 project files and 210,000 source characters, with up to 45 gameplay functions per build. Use classic browser scripts, local stylesheets and text assets. Node servers and npm build steps are outside this preview. Generated code may contain mistakes even if it parses. Detailed prompts work best with these small models.
+The local model completes empty JavaScript functions for game state, input, simulation, outcomes and drawing. Each function has its own file. The studio supplies a shared canvas host, background, game loop, score display, keyboard and touch events, launch, pause and restart. No prewritten game rules or demo output go into these completions. The editor supports up to 96 project files and 1,000,000 source characters, with up to 45 gameplay functions per build. Use classic browser scripts, local stylesheets and text assets. Node servers and npm build steps are outside this preview. Generated code may contain mistakes even if it parses. Detailed prompts work best with these small models.
 
-### Play two results without downloading the models
+### Keep your code
+
+- Code appears in the conversation. Select a file and choose **Download file** or **Download ZIP**. You can also save the current draft while generation is running.
+- Each finished project function is checkpointed in this browser. Reopen the same project in the same profile and use **Resume** to rewrite the interrupted file. Single-page AI coding can continue from a saved HTML fragment. A resumed model may repeat or omit lines. Download a draft backup first. Partial drafts are local and never synced.
+- To edit a big file, choose **Code**, highlight a relevant section of up to 6,600 characters, then ask for that change. The remaining source stays outside the prompt. Check the result and use Undo if needed.
+- Use **Scene** to choose a forest, city or retro background. The canvas library handles art and effects. For simple falling-object games the studio also splits the brief into focused instructions in plan.txt. Models generate the game functions. A sandboxed simulation flags some problems and can retry a suspect file. Test the actual game as well.
+
+### Play saved results without downloading the models
+
+- [DeepSeek Coder 1.3B](https://rappforge-game-lab.vercel.app/projects?model=deepseek) and [IBM Granite 3.3 2B](https://rappforge-game-lab.vercel.app/projects?model=granite) each wrote nine functions for the same star-catching game. Their native CPU runs took about 31 and 68 seconds, excluding setup. Both passed a simulated test of movement, drawing, score, winning and losing. Early SmolLM2 runs made movement and scoring errors. [The final SmolLM2 run](https://rappforge-game-lab.vercel.app/projects?model=smollm) passed the same checks after more explicit instructions. Results vary with wording, machine and runtime.
+
 
 - [Starlit Catch](https://rappforge-game-lab.vercel.app/projects?model=tiny) uses 8 AI-written JavaScript functions across 12 total files. Move left and right and catch eight suns.
 - [Prism Drift](https://rappforge-game-lab.vercel.app/projects?model=balanced) uses 9 AI-written JavaScript functions across 13 total files. Dodge fourteen comets using up and down.
 
-The demo pages show the written briefs and exact generated code. The prompts were refined after earlier drafts had gameplay problems. Successful native llama.cpp Linux CPU runs took 18.06 and 29.97 seconds. A second test through the studio with a local llama.cpp server took 10.0 and 31.5 seconds and reproduced all the saved functions. Times exclude downloads, startup and previous attempts. Chromium tests covered movement, pause, win, loss and restart. Browser-only generation can take longer.
+The demo pages show the written briefs and exact generated code. The Qwen prompts were refined after earlier drafts had gameplay problems. Successful Qwen native llama.cpp Linux CPU runs took 18.06 and 29.97 seconds. A second test through the studio with a local llama.cpp server took 10.0 and 31.5 seconds and reproduced all the saved functions. Times exclude downloads, startup and previous attempts. Chromium tests covered movement, pause, win, loss and restart. Browser-only generation can take longer.
 
 ## Other modes
 
@@ -31,12 +41,18 @@ The demo pages show the written briefs and exact generated code. The prompts wer
 - **AI coding** writes original HTML, CSS and JavaScript. Request one small complete program at a time. Review generated code and test win conditions, input and restart. Code can be wrong or incomplete, especially on small models. Studio has a code editor, console and repair button. Source and context limits apply.
 - **Ask AI** answers ordinary questions using a model running on the device. It has no live web search.
 
-In AI settings, choose Qwen Coder 0.5B for speed or Qwen Coder 1.5B for a larger local model. The app runs an inference check before it says ready. Automatic tries graphics acceleration when supported. Try CPU if the GPU does not work. No AI API key or inference credits are used. These are compact open-weight Qwen models. RappForge has no daily request cap for local inference. CPU inference may take minutes. Hosting, storage, RAM and input/output limits apply.
+Local inference has no RappForge daily request quota and uses no paid API. Browser memory, free disk, model context, speed and cloud storage are finite. Setup runs a real inference check. Automatic tries supported graphics acceleration and can fall back to CPU. Code may be wrong. These compact models have no established equivalence to a high-end cloud coding model.
 
-For single-model activation without Prepare both, 0.5B uses Transformers.js with a browser-managed 555–862 MB ONNX download. 1.5B uses a 753 MB Q2_K GGUF download through Wllama. To avoid downloading it on future visits, tick Keep 1.5B on this device before activation. This uses 753 MB of browser storage. Clear AI downloads removes the saved copy. If storage is unavailable, it can still run without saving the weights. Runtime files and RAM are extra. You can also select your own trusted, single-file GGUF Instruct model from disk. It stays on the device. Browser compatibility and RAM vary. No model weights are in this repository.
-- https://huggingface.co/Qwen/Qwen2.5-Coder-0.5B-Instruct-GGUF
-- https://huggingface.co/onnx-community/Qwen2.5-Coder-0.5B-Instruct
-- https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct-GGUF
+| Model | File | Typical use |
+| --- | ---: | --- |
+| DeepSeek Coder 1.3B | 874 MB | Programming. It can decline general questions. |
+| SmolLM2 1.7B | 1.06 GB | Chat and short snippets |
+| IBM Granite 3.3 2B | 1.55 GB | Chat and code on a larger PC |
+| Qwen Coder 0.5B | 676 MB saved or 491 MB temporary | Lower storage |
+| Qwen Coder 1.5B | 753 MB | Alternative local coding model |
+
+Weights download separately from their pinned Hugging Face sources. No model weights are in this repository. Allow about twice the file size free when saving an individual model. **Prepare both** only prepares the Qwen pair (1.43 GB stored, about 2.2 GB during setup). Private browsing may have a very low quota. **Download stuck?** includes direct file links, verified import, and a disk option that avoids a second saved copy. Clear AI downloads removes the saved model files. The optional earlier 0.5B ONNX engine uses a separate browser cache. The browser GGUF runtime and license notices are in vendor/wllama.
+
 
 ## Earlier Template + AI examples
 

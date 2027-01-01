@@ -3,7 +3,7 @@
 const extensions = /\.(?:html?|css|m?js|json|txt|md|csv|glsl|frag|vert|wgsl)$/i;
 const reserved = /^(?:api|node_modules|__proto__|prototype|constructor|con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i;
 const config = /^(?:(?:package(?:-lock)?|npm-shrinkwrap|vercel|now|firebase|tsconfig|jsconfig|deno|composer|netlify)\.json|(?:middleware|proxy|instrumentation|server|config|.*\.config)\.(?:m?js|json))$/i;
-const LIMIT = 210000;
+const LIMIT = 1000000;
 export function validPath(path) {
   if (typeof path !== 'string' || path.length > 180 || !extensions.test(path)) return false;
   return path.split('/').every(part =>
@@ -34,7 +34,7 @@ export function validateFiles(files) {
     const value = files[path];
     if (typeof value !== 'string' || value.includes('\0')) throw Error('Use plain text in ' + path + '.');
     total += value.length;
-    if (total > LIMIT) throw Error('The project exceeds 210,000 characters. Shorten a source file first.');
+    if (total > LIMIT) throw Error('The project exceeds 1,000,000 characters. Shorten a source file first.');
     names.add(key);
     clean[path] = value;
   }
@@ -132,11 +132,11 @@ export function bundleFiles(input) {
       ? text.replace(/<script(?=[\s/>])/ig, word => '\\x3c' + word.slice(1)) : text;
     const source = '<' + type + attributes + '>\n' + content + '\n</' + type + '>';
     expanded += source.length;
-    if (expanded > 250000) throw Error('Repeated imports make this project too large for preview.');
+    if (expanded > 1150000) throw Error('Repeated imports make this project too large for preview.');
     if (type === 'script' && 'defer' in props) { deferred += source; return ''; }
     return source;
   });
-  if (html.length + deferred.length > 250000) throw Error('The combined page exceeds 250,000 characters.');
+  if (html.length + deferred.length > 1150000) throw Error('The combined page exceeds 1,150,000 characters.');
   return html.slice(0, at) + deferred + html.slice(at);
 }
 

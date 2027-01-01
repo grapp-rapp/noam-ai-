@@ -115,5 +115,188 @@ export const runs={
   ],
   "model": "Qwen Coder 1.5B",
   "seconds": 29.97
+ },
+ "deepseek": {
+  "brief": "Make a game where I move a basket left and right to catch falling stars. Win after 8 catches or lose after 3 misses.",
+  "model": "DeepSeek Coder 1.3B",
+  "seconds": 30.71,
+  "out": [
+   {
+    "file": "src/startGame.js",
+    "text": "    return {\n        x: 300,\n        y: 10,\n        drop: 160,\n        score: 0,\n        lives: 3\n    };\n}",
+    "seconds": 3.197,
+    "tokens": 47
+   },
+   {
+    "file": "src/readInput.js",
+    "text": "  if (keys.ArrowLeft) {\n    s.x -= 6;\n  }\n  if (keys.ArrowRight) {\n    s.x += 6;\n  }\n}",
+    "seconds": 2.147,
+    "tokens": 46
+   },
+   {
+    "file": "src/update.js",
+    "text": "  s.x = Math.max(36, Math.min(564, s.x));\n  return s;\n}",
+    "seconds": 1.59,
+    "tokens": 31
+   },
+   {
+    "file": "src/update2.js",
+    "text": "  s.y += 4;\n  return s;\n}",
+    "seconds": 0.802,
+    "tokens": 14
+   },
+   {
+    "file": "src/update3.js",
+    "text": "  if (s.y > 365) {\n    if (Math.abs(s.drop - s.x) < 38) {\n      s.score++;\n    } else {\n      s.lives--;\n    }\n  }\n}",
+    "seconds": 9.065,
+    "tokens": 61
+   },
+   {
+    "file": "src/update4.js",
+    "text": "  if (s.y > 365) {\n    s.y = 0;\n    s.drop = Math.floor(Math.random() * (576 - 24 + 1)) + 24;\n  }\n}",
+    "seconds": 5.632,
+    "tokens": 55
+   },
+   {
+    "file": "src/checkResult.js",
+    "text": "    if (s.lives === 0) {\n        return 'lost';\n    } else if (s.score >= 8) {\n        return 'won';\n    } else {\n        return 'play';\n    }\n}",
+    "seconds": 3.313,
+    "tokens": 53
+   },
+   {
+    "file": "src/render.js",
+    "text": "    ctx.fillStyle = \"aqua\";\n    ctx.fillRect(s.x-36,370,72,12);\n}",
+    "seconds": 2.26,
+    "tokens": 36
+   },
+   {
+    "file": "src/render2.js",
+    "text": "    ctx.beginPath();\n    ctx.arc(s.drop, s.y, 14, 0, 2 * Math.PI, false);\n    ctx.fillStyle = \"gold\";\n    ctx.fill();\n}",
+    "seconds": 2.692,
+    "tokens": 54
+   }
+  ]
+ },
+ "granite": {
+  "brief": "Make a game where I move a basket left and right to catch falling stars. Win after 8 catches or lose after 3 misses.",
+  "model": "IBM Granite 3.3 2B",
+  "seconds": 67.98,
+  "out": [
+   {
+    "file": "src/startGame.js",
+    "text": " return {\n x: 300,\n y: 10,\n drop: 160,\n score: 0,\n lives: 3\n };\n}",
+    "seconds": 4.376,
+    "tokens": 40
+   },
+   {
+    "file": "src/readInput.js",
+    "text": "\tif (keys.ArrowLeft) {\n\t\ts.x -= 6;\n\t}\n\tif (keys.ArrowRight) {\n\t\ts.x += 6;\n\t}\n}",
+    "seconds": 8.931,
+    "tokens": 45
+   },
+   {
+    "file": "src/update.js",
+    "text": "\tlet x = s.x;\n\tlet y = s.y;\n\tx = Math.max(36, Math.min(x, 564));\n\ty = Math.max(36, Math.min(y, 564));\n\ts.x = x;\n\ts.y = y;\n}",
+    "seconds": 16.108,
+    "tokens": 79
+   },
+   {
+    "file": "src/update2.js",
+    "text": "\ts.y += 4;\n\treturn s;\n}",
+    "seconds": 2.584,
+    "tokens": 15
+   },
+   {
+    "file": "src/update3.js",
+    "text": "\tif (s.y > 365) {\n\t\tif (Math.abs(s.drop - s.x) < 38) {\n\t\t\ts.score++;\n\t\t} else {\n\t\t\ts.lives--;\n\t\t}\n\t}\n}",
+    "seconds": 11.232,
+    "tokens": 61
+   },
+   {
+    "file": "src/update4.js",
+    "text": "\tif (s.y > 365) {\n\t\ts.y = 0;\n\t\ts.drop = Math.floor(Math.random() * (576 - 24 + 1) + 24);\n\t}\n}",
+    "seconds": 5.746,
+    "tokens": 59
+   },
+   {
+    "file": "src/checkResult.js",
+    "text": "\tif (s.lives == 0) {\n\t\treturn 'lost';\n\t} else if (s.score >= 8) {\n\t\treturn 'won';\n\t} else {\n\t\treturn 'play';\n\t}\n}",
+    "seconds": 4.551,
+    "tokens": 54
+   },
+   {
+    "file": "src/render.js",
+    "text": " ctx.fillStyle = 'aqua';\n ctx.fillRect(s.x-36, 370, 72, 12);\n}",
+    "seconds": 4.785,
+    "tokens": 35
+   },
+   {
+    "file": "src/render2.js",
+    "text": " ctx.beginPath();\n ctx.arc(s.drop, s.y, 14, 0, 2 * Math.PI);\n ctx.fillStyle = 'gold';\n ctx.fill();\n}",
+    "seconds": 9.648,
+    "tokens": 46
+   }
+  ]
+ },
+ "smollm": {
+  "brief": "Make a game where I move a basket left and right to catch falling stars. Win after 8 catches or lose after 3 misses.",
+  "model": "SmolLM2 1.7B",
+  "seconds": 69.48,
+  "out": [
+   {
+    "file": "src/startGame.js",
+    "text": " let game = {\n x: 300,\n y: 10,\n drop: 160,\n score: 0,\n lives: 3\n };\n return game;\n}",
+    "seconds": 5.971,
+    "tokens": 47
+   },
+   {
+    "file": "src/readInput.js",
+    "text": "\tif (keys.ArrowLeft) {\n\t\ts.x -= 6;\n\t}\n\tif (keys.ArrowRight) {\n\t\ts.x += 6;\n\t}\n}",
+    "seconds": 9.934,
+    "tokens": 47
+   },
+   {
+    "file": "src/update.js",
+    "text": "\tif (s.x < 36) {\n\t\ts.x = 36;\n\t} else if (s.x > 564) {\n\t\ts.x = 564;\n\t}\n}",
+    "seconds": 8.873,
+    "tokens": 54
+   },
+   {
+    "file": "src/update2.js",
+    "text": "\ts.y += 4;\n}",
+    "seconds": 1.83,
+    "tokens": 10
+   },
+   {
+    "file": "src/update3.js",
+    "text": "\tif (s.y > 365) {\n\t\tif (Math.abs(s.drop - s.x) < 38) {\n\t\t\ts.score += 1;\n\t\t} else {\n\t\t\ts.lives -= 1;\n\t\t}\n\t}\n}",
+    "seconds": 9.56,
+    "tokens": 67
+   },
+   {
+    "file": "src/update4.js",
+    "text": " if (s.y > 365) {\n  s.y = 0;\n  s.drop = Math.floor(Math.random() * 576);\n }\n}",
+    "seconds": 3.918,
+    "tokens": 43
+   },
+   {
+    "file": "src/checkResult.js",
+    "text": "if (s.lives === 0) return 'lost';\nif (s.score >= 8) return 'won';\nreturn 'play';\n}",
+    "seconds": 5.046,
+    "tokens": 36
+   },
+   {
+    "file": "src/render.js",
+    "text": "ctx.fillStyle = \"#00ffff\";\nctx.fillRect(s.x-36,370,72,12);\n}",
+    "seconds": 6.016,
+    "tokens": 35
+   },
+   {
+    "file": "src/render2.js",
+    "text": "ctx.beginPath();\nctx.arc(s.drop, s.y, 14, 0, 2 * Math.PI);\nctx.fillStyle = 'gold';\nctx.fill();\n}",
+    "seconds": 18.304,
+    "tokens": 48
+   }
+  ]
  }
 };

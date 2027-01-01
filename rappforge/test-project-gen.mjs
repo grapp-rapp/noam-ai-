@@ -18,10 +18,11 @@ assert.throws(()=>fileSource(req,'let x = ;'));
 assert.match(creatorAnswer('who created you?'),/Noam Rapp/);
 assert.equal(creatorAnswer('Who created JavaScript?'),null);
 for(const [id,demo] of Object.entries(runs)){
- const p=outline(demo.brief);
+ const p=outline(demo.brief,id);
  assert.equal(p.explicit,true);
  const files=shellFiles(p);
  files['brief.txt']=demo.brief;
+ if(p.motion)files['plan.txt']=p.motion.outline;
  for(const [index,part] of p.steps.entries()){
   const request=requestFunction(p,part,files),output=demo.out[index];
   assert.equal(request.file,output.file);
@@ -33,6 +34,18 @@ for(const [id,demo] of Object.entries(runs)){
  const html=bundleFiles(files);
  assert.ok(html.includes(p.title));
  assert.ok(!html.includes('src="src/'));
- assert.equal(Object.keys(files).length,id==='tiny'?12:13);
+ assert.equal(Object.keys(files).length,p.motion?14:id==='tiny'?12:13);
 }
 console.log('PASS new games, separate file prompts, exact model output, editing, creator and portable project bundles');
+const game=outline('Move left and right to catch falling stars. Win after 8 catches or lose after 3 misses.');
+assert.equal(game.motion.goal,8);
+assert.equal(game.motion.lives,3);
+assert.equal(game.steps.length,9);
+assert.ok(!outline('Build a 3D platformer jumping between falling stars.').motion);
+const large='// long file\n'.repeat(1000)+'let n=10;';
+assert.throws(()=>fileRequest('large.js',{'large.js':large},'change n'),/highlight/);
+const cut=fileRequest('large.js',{'large.js':large},'change n',[],{start:large.length-3,end:large.length-1});
+assert.equal(fileSource(cut,'25'),large.slice(0,-3)+'25;');
+assert.ok(!cut.messages[1].content.includes('// long file'));
+assert.throws(()=>fileSource(cut,'}'),/syntax/);
+console.log('PASS assisted game brief and editing a small selection inside a large file');

@@ -1,3 +1,4 @@
+import {scenery} from './scenery.mjs?v=17';
 // Build a portable canvas host. Gameplay lives exclusively in the generated
 // source files, which are loaded by the exported page or sandboxed preview.
 const escapeHTML = text => String(text).replace(/[<>&"']/g, c => ({
@@ -7,6 +8,9 @@ const escapeHTML = text => String(text).replace(/[<>&"']/g, c => ({
 export function shellFiles(plan) {
  const title=escapeHTML(plan.title || 'Untitled game'), guide=escapeHTML(plan.guide || '');
  const hooks={start:[],input:[],step:[],end:[],draw:[]};
+ const task=plan.task||'';
+ hooks.style=['city','forest','retro'].includes(plan.style)?plan.style:/city|cyber|neon|street/i.test(task)?'city':/forest|mountain|lake|trees|wood|stars/i.test(task)?'forest':'retro';
+ if(plan.motion)hooks.visual={vertical:plan.motion.vertical,subject:plan.motion.subject,avoid:plan.motion.avoid,basket:plan.motion.vertical&&/basket/i.test(task)};
  const tags=plan.steps.map(({key,name,file})=>{
   if (!Object.hasOwn(hooks,key) || !/^[A-Za-z_]\w*$/.test(name) ||
       !/^(?:[\w-]+\/)*[\w-]+\.js$/.test(file)) throw Error('Invalid game source path or function name.');
@@ -52,7 +56,7 @@ ${tags}
 <script src="runtime.js"></script>
 </body></html>`,
  'style.css':styles,
- 'runtime.js':'('+runtime.toString()+')('+JSON.stringify(hooks,null,2)+');\n'
+ 'runtime.js':'('+runtime.toString()+')('+JSON.stringify(hooks,null,2)+','+scenery.toString()+');\n'
  };
 }
 
@@ -96,7 +100,7 @@ nav button:last-child{color:var(--mint);font-size:14px}
 `;
 
 // This function is serialized as the standalone runtime file.
-function runtime(hooks) {
+function runtime(hooks,scenery) {
  'use strict';
  const $=id=>document.getElementById(id),canvas=$('game'),screen=canvas.getContext('2d',{alpha:false});
  const W=600,H=400,title=document.title,guide=$('guide').textContent;
@@ -147,7 +151,9 @@ function runtime(hooks) {
  const vignette=back.createRadialGradient(300,180,25,300,180,375);
  vignette.addColorStop(0,'#08092135');vignette.addColorStop(1,'#0203149f');
  back.fillStyle=vignette;back.fillRect(0,0,W,H);
+ const effects=scenery(hooks.style,hooks.visual,random);
  function background(){
+  if(effects.landscape(screen,anim))return;
   screen.drawImage(back.canvas,0,0);
   for(const [x,y,r,p] of stars){
    const intensity=.45+.4*Math.sin(anim*(1+r)+p);
@@ -181,7 +187,7 @@ function runtime(hooks) {
   screen.globalAlpha=.45;screen.drawImage(trails.canvas,0,0);screen.globalAlpha=1;
   screen.save();screen.globalCompositeOperation='lighter';
   screen.globalAlpha=.24;screen.drawImage(art.canvas,-3,-3,W+6,H+6);screen.restore();
-  screen.drawImage(art.canvas,0,0);
+  screen.drawImage(art.canvas,0,0);effects.accents(screen,s,anim);
   $('score').textContent=String(s.score??0).slice(0,9).padStart(6,'0');
   $('healthLabel').textContent=s.lives!=null?'Lives':'HP';
   $('health').textContent=String(s.lives??s.hp??s.health??'—').slice(0,6);
@@ -199,7 +205,7 @@ function runtime(hooks) {
  function begin(){
   try{
    if(mode!=='pause'){
-    s=call(hooks.start[0]);trails.clearRect(0,0,W,H);
+    effects.reset();s=call(hooks.start[0]);trails.clearRect(0,0,W,H);
     if(s===null||typeof s!=='object')throw Error('startGame() must return a state object.');
    }
    change('play');canvas.focus({preventScroll:true});previous=performance.now();paint();
