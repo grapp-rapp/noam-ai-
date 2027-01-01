@@ -127,7 +127,7 @@
 </div>
 <input type="file" id="attachInput" accept=".txt,.md,.json,.js,.ts,.py,.html,.css,.csv,.xml,.glsl,.c,.cpp,.cs,.java" hidden><input type="file" id="importInput" accept=".html,.htm,text/html" hidden>
 <dialog id="settings">
-  <div class="dialog-top"><div><h2>Local AI</h2><p>Choose one model to run on this computer.</p></div><button id="closeSettings" class="icon" aria-label="Close settings">×</button></div>
+  <div class="dialog-top"><div><h2>Local AI</h2><p id="setupDescription">Choose one model to run on this computer.</p></div><button id="closeSettings" class="icon" aria-label="Close settings">×</button></div>
   <div class="model-options">
     <label class="model-row"><input type="radio" name="model" value="tiny" checked><span><b>Qwen Coder 0.5B</b><small>Faster on laptops · 555–862 MB</small></span><span class="tag">Fast</span></label>
     <label class="model-row"><input type="radio" name="model" value="balanced"><span><b>Qwen Coder 1.5B</b><small>Larger model · 753 MB · uses temporary memory</small></span><span class="tag">Quality</span></label>
@@ -179,7 +179,7 @@
  <div id="accountStatus" class="model-status" role="status"></div>
 </dialog>
 <dialog id="renameDialog"><form method="dialog" id="renameForm"><div class="dialog-top"><h2>Rename project</h2><button class="icon" id="cancelRename" type="button" aria-label="Cancel rename"><svg aria-hidden="true" class="ico"><use href="#ico-X"/></svg></button></div><input id="projectNameInput" type="text" aria-label="Project name" maxlength="80" required><button class="primary">Save name</button></form></dialog>
-<script type="module" src="auth-client.mjs?v=13"></script>
+<script type="module" src="auth-client.mjs?v=14"></script>
 <script type="module" src="./install.mjs?v=13"></script>
 </body>
 </html>

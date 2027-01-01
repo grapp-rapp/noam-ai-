@@ -31,3 +31,18 @@ assert.deepEqual(reviewProgram('<script>if(score>=5)win()</script>', 'win after 
 assert.deepEqual(reviewProgram('<body>Static</body>','make a counter'),['interactivity']);
 assert.ok(extractHTML('<html><body>Static</body></html>').includes('Static'));
 console.log('PASS: code review reminders and static HTML programs');
+const {classifyPrompt,basicMath}=await import('./prompt-route.mjs');
+assert.equal(classifyPrompt('1+1'),'chat');
+assert.equal(basicMath('1+1'),'2');
+assert.equal(basicMath('1/0'),null);
+assert.equal(basicMath('22 - 40'),'−18'.replace('−','-'));
+assert.equal(basicMath('1+1; alert(1)'),null);
+assert.equal(classifyPrompt('what is a platform game?'),'chat');
+assert.equal(classifyPrompt('Where is Rome?'),'chat');
+assert.equal(classifyPrompt('Make a forest platform game'),'instant');
+assert.equal(classifyPrompt('Could you build a car race?'),'instant');
+assert.equal(classifyPrompt('Add 2 stages',s),'instant');
+assert.equal(classifyPrompt('Create a fully controllable person'),'ai');
+assert.equal(classifyPrompt('Build a website for a soccer team'),'ai');
+assert.equal(classifyPrompt('Create a music-free clicker game'),'ai');
+console.log('PASS: distinguish questions, simple math, game engine edits and custom coding requests');

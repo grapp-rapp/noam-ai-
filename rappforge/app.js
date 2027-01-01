@@ -1,3 +1,4 @@
+import {classifyPrompt,basicMath} from './prompt-route.mjs?v=14';
 import {parseStarter,compileStarter,extractHTML,reviewProgram,makePrompt,buildPreview,labels,slug,makeGamePlanPrompt,resolveGamePlan} from './engine.mjs?v=13';
 import {publishGitHub,publishVercel} from './publishing.mjs';
 import {makeZip} from './zip.mjs';
@@ -62,7 +63,7 @@ function renderMessages(){let p=current();$('messages').replaceChildren();const 
  document.querySelector('.conversation').classList.toggle('empty-chat',empty);
  $('welcome').hidden=!empty;
  $('inspire').hidden=!empty||['chat','ai'].includes($('mode').value);
- for(let [index,m] of p.messages.entries()){let el=document.createElement('div');el.className='message '+m.role+(m.error?' error':'');if(m.label){let small=document.createElement('small');small.textContent=m.label;el.append(small)}let span=document.createElement('span');span.dir='auto';
+ for(let [index,m] of p.messages.entries()){let el=document.createElement('div');el.className='message '+m.role+(m.error?' error':'');if(m.label){let small=document.createElement('small');small.textContent=m.label==='INSTANT BUILDER'?'EARLIER VERSION · INSTANT GAME':m.label;el.append(small)}let span=document.createElement('span');span.dir='auto';
  if(m.role==='assistant'&&m.text.includes('```')){
   for(let [n,chunk] of m.text.split('```').entries()){
    if(n%2===0)span.append(document.createTextNode(chunk));
@@ -77,8 +78,8 @@ function renderMessages(){let p=current();$('messages').replaceChildren();const 
  el.append(actions);$('messages').append(el)}requestAnimationFrame(()=>{$('chatScroll').scrollTop=$('chatScroll').scrollHeight})}
 function renderProjects(){let el=$('projectList'),query=$('projectSearch').value.trim().toLowerCase();el.replaceChildren();for(let p of projects){if(query&&!p.name.toLowerCase().includes(query))continue;let b=document.createElement('button');b.className='project-item'+(p.id===currentId?' current':'');b.disabled=busy;let icon=svgIcon(p.spec?'Gamepad2':p.html?'FileCode2':p.messages?.length?'MessageSquare':'Folder');let name=document.createElement('span');name.textContent=p.name;b.append(icon,name);b.onclick=()=>switchProject(p.id);el.append(b)}
  if(!el.children.length){let msg=document.createElement('div');msg.className='no-results';msg.textContent='No matching projects';el.append(msg)}}
-function switchProject(id){if(busy)return;persist();currentId=id;errors=[];clearAttachment();renderProject();$('sidebar').classList.remove('open');save()}
-function newProject(){if(busy)return;
+function switchProject(id){if(busy)return;persist();queued=null;currentId=id;$('mode').value=current().spec?'instant':current().html?'ai':current().messages.at(-1)?.label==='AI CHAT · LOCAL'?'chat':'instant';syncEngine();errors=[];clearAttachment();renderProject();$('sidebar').classList.remove('open');save()}
+function newProject(){if(busy)return;queued=null;$('mode').value='instant';syncEngine();
  document.querySelector('.suggestions').classList.remove('expanded');$('allGames').setAttribute('aria-expanded','false');$('allGames').replaceChildren(document.createTextNode('View all'),svgIcon('ChevronRight'));$('sidebar').classList.remove('open');if(!current().html&&!current().messages.length&&current().name==='Untitled project'){$('prompt').value='';clearAttachment();buttons();$('prompt').focus();return}persist();if(projects.length>=12){alert('You have 12 projects. Export and remove an old project before creating another.');return}let p=blank();projects.unshift(p);currentId=p.id;clearAttachment();$('projectSearch').value='';renderProject();save();$('prompt').focus();$('sidebar').classList.remove('open')}
 function snapshot(){let p=current();if(p.html){p.versions.push({html:p.html,spec:p.spec,name:p.name});p.versions=p.versions.slice(-3)}}
 function replaceGame(html,spec,name){if(typeof html!=='string'||html.length>MAX)throw Error('Game exceeds the maximum source size.');snapshot();let p=current();p.html=html;p.spec=spec||null;p.name=name||'Custom game';p.updated=Date.now();$('source').value=html;renderProjects();$('projectTitle').textContent=p.name;run();setView('preview');save();buttons()}
@@ -133,7 +134,7 @@ function syncEngine(){
  const label=activeModel?(modelFile?'Local GGUF':activeModel.id==='tiny'?'Qwen 0.5B':'Qwen 1.5B'):loading?'Loading AI':'Set up AI';
  $('topEngine').textContent=label;$('modelButton').setAttribute('aria-label',label);
  $('topLed').style.background=activeModel?'#16a079':loading?'#e5932d':'#9eaba5';
- const options={instant:['Gamepad2','What do you want to build?','Describe your game…',''],game:['Sparkles','What game should we make?','Describe a game and its goals…','Play immediately. Local AI can suggest a map or difficulty.'],ai:['CodeXml','What should I code?','Describe a game, app or website…','The model writes a single HTML file. Longer programs can take several minutes.'],chat:['MessageSquare','What’s on your mind?','Ask a question…','']};
+ const options={instant:['Gamepad2','What do you want to build?','Describe a game or ask a question…',''],game:['Sparkles','What game should we make?','Describe a game and its goals…','Play immediately. Local AI can suggest a map or difficulty.'],ai:['CodeXml','What should I code?','Describe a game, app or website…','The model writes a single HTML file. Longer programs can take several minutes.'],chat:['MessageSquare','What’s on your mind?','Ask a question…','']};
  const [icon,title,placeholder,hint]=options[m];
  $('modeName').textContent=$('mode').selectedOptions[0].textContent;
  document.querySelector('.mode-icon').replaceChildren(svgIcon(icon));
@@ -143,7 +144,9 @@ function syncEngine(){
  buttons()
 }
 async function storageInfo(){try{let {quota,usage}=await navigator.storage.estimate();$('modelStorage').textContent='Browser storage estimate: '+(usage/1e9).toFixed(2)+' GB used · '+(Math.max(0,quota-usage)/1e9).toFixed(2)+' GB available.'}catch{$('modelStorage').textContent='Browser storage estimate unavailable.'}}
-function settings(){if(!$('settings').open)$('settings').showModal();storageInfo()}
+function settings(){
+ $('setupDescription').textContent=queued?.mode==='chat'?'Activate a model to answer your question. Your message is queued.':queued?.mode==='ai'?'This request needs custom code. Activate a model to write it. Your message is queued.':waitingRefinement?'Your game is playable. Activate a model for a design suggestion.':'Choose one model to run on this computer.';
+ if(!$('settings').open)$('settings').showModal();storageInfo()}
 let clearingModels=false;
 async function clearDownloads(){if(busy||loading||clearingModels||bgJob)return;if(!confirm('Remove cached AI model downloads on this device? Saved games, conversations and your account will remain. You can download models again.'))return;clearingModels=true;terminate('Clearing only AI downloads…');modelUI();try{await clearModelDownloads();modelStatus('AI downloads cleared. Download one model when ready.')}catch(e){modelStatus('Could not remove all downloads: '+(e.message||e))}finally{clearingModels=false;modelUI();storageInfo()}}
 
@@ -193,7 +196,20 @@ $('settings').addEventListener('close',()=>{if(!loading&&!activeModel){queued=nu
 async function starterAssets(){if(!starterPromise)starterPromise=Promise.all(['./starter-shell.txt','./starter-runtime.js?v=9'].map(url=>fetch(url).then(r=>{if(!r.ok)throw Error('Starter engine could not load.');return r.text()}))).catch(e=>{starterPromise=null;throw e});return starterPromise}
 async function build(text){
  if(busy||!text.trim())return;
- const mode=$('mode').value,engineMode=mode==='instant'||mode==='game';
+ let mode=$('mode').value;
+ if(mode==='instant'&&!attachment){
+  const next=classifyPrompt(text,current().spec);
+  if(next==='chat'&&!activeModel&&!loading){
+   const value=basicMath(text);
+   if(value!==null){
+    const project=current();
+    if(!project.html&&project.name==='Untitled project'){project.name=text.trim().slice(0,48);$('projectTitle').textContent=project.name;renderProjects()}
+    append('user',text);$('prompt').value='';append('assistant',value,'CALCULATOR · LOCAL');buttons();return
+   }
+  }
+  if(next!==mode){mode=next;$('mode').value=next;syncEngine()}
+ }
+ const engineMode=mode==='instant'||mode==='game';
  if(!engineMode&&!activeModel){
   queued={text,id:currentId,mode,attachment};
   if(!loading)settings();else $('modelBannerText').textContent='Your request will run when the model is ready.';
