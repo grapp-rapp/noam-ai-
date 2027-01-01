@@ -2,13 +2,13 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#11151e"><title>RappForge AI — Game Lab</title>
+<meta name="theme-color" content="#ffffff"><title>RappForge AI — Game Lab</title>
 <meta name="description" content="Build original games from a conversation, edit code and test them in a live workspace.">
-<link rel="stylesheet" href="style.css?v=9">
+<link rel="stylesheet" href="style.css?v=13">
 <link rel="canonical" href="https://rappforge-game-lab.vercel.app/">
-<link rel="manifest" href="/manifest.webmanifest">
-<link rel="icon" type="image/png" href="/icon-192.png">
-<link rel="apple-touch-icon" href="/icon-192.png">
+<link rel="manifest" href="./manifest.webmanifest?v=13">
+<link rel="icon" type="image/svg+xml" href="./icon.svg?v=13">
+<link rel="apple-touch-icon" href="./icon-192.png?v=13">
 <meta name="robots" content="index,follow">
 <meta name="google-site-verification" content="YF2qI6pUyyhv9Yhmd1PbnZrUhb5yhN4pXVZNq-XWrFE" />
 <meta property="og:title" content="RappForge AI — Game Lab">
@@ -17,82 +17,104 @@
 <meta property="og:type" content="website">
 </head>
 <body>
+<svg class="sprite" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><defs><symbol id="ico-MonitorDown" viewBox="0 0 24 24"><path d="M12 13V7"/><path d="m15 10-3 3-3-3"/><rect width="20" height="14" x="2" y="3" rx="2"/><path d="M12 17v4"/><path d="M8 21h8"/></symbol><symbol id="ico-ArrowRight" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></symbol><symbol id="ico-PanelLeft" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/></symbol><symbol id="ico-SquarePen" viewBox="0 0 24 24"><path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.375 2.625a1 1 0 0 1 3 3l-9.013 9.014a2 2 0 0 1-.853.505l-2.873.84a.5.5 0 0 1-.62-.62l.84-2.873a2 2 0 0 1 .506-.852z"/></symbol><symbol id="ico-Search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></symbol><symbol id="ico-FolderOpen" viewBox="0 0 24 24"><path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"/></symbol><symbol id="ico-Import" viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m8 11 4 4 4-4"/><path d="M8 5H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-4"/></symbol><symbol id="ico-Settings2" viewBox="0 0 24 24"><path d="M14 17H5"/><path d="M19 7h-9"/><circle cx="17" cy="17" r="3"/><circle cx="7" cy="7" r="3"/></symbol><symbol id="ico-Ellipsis" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></symbol><symbol id="ico-ChevronDown" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol><symbol id="ico-Pencil" viewBox="0 0 24 24"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></symbol><symbol id="ico-Eraser" viewBox="0 0 24 24"><path d="M21 21H8a2 2 0 0 1-1.42-.587l-3.994-3.999a2 2 0 0 1 0-2.828l10-10a2 2 0 0 1 2.829 0l5.999 6a2 2 0 0 1 0 2.828L12.834 21"/><path d="m5.082 11.09 8.828 8.828"/></symbol><symbol id="ico-Trash2" viewBox="0 0 24 24"><path d="M10 11v6"/><path d="M14 11v6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></symbol><symbol id="ico-PanelRight" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M15 3v18"/></symbol><symbol id="ico-Download" viewBox="0 0 24 24"><path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/></symbol><symbol id="ico-Upload" viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m17 8-5-5-5 5"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/></symbol><symbol id="ico-Plus" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></symbol><symbol id="ico-Gamepad2" viewBox="0 0 24 24"><line x1="6" x2="10" y1="11" y2="11"/><line x1="8" x2="8" y1="9" y2="13"/><line x1="15" x2="15.01" y1="12" y2="12"/><line x1="18" x2="18.01" y1="10" y2="10"/><path d="M17.32 5H6.68a4 4 0 0 0-3.978 3.59c-.006.052-.01.101-.017.152C2.604 9.416 2 14.456 2 16a3 3 0 0 0 3 3c1 0 1.5-.5 2-1l1.414-1.414A2 2 0 0 1 9.828 16h4.344a2 2 0 0 1 1.414.586L17 18c.5.5 1 1 2 1a3 3 0 0 0 3-3c0-1.545-.604-6.584-.685-7.258-.007-.05-.011-.1-.017-.151A4 4 0 0 0 17.32 5z"/></symbol><symbol id="ico-ArrowUp" viewBox="0 0 24 24"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></symbol><symbol id="ico-ChevronRight" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol><symbol id="ico-ArrowUpRight" viewBox="0 0 24 24"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></symbol><symbol id="ico-Copy" viewBox="0 0 24 24"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></symbol><symbol id="ico-ExternalLink" viewBox="0 0 24 24"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></symbol><symbol id="ico-Undo2" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11"/></symbol><symbol id="ico-RotateCw" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></symbol><symbol id="ico-Maximize" viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></symbol><symbol id="ico-X" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol><symbol id="ico-MessageSquare" viewBox="0 0 24 24"><path d="M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z"/></symbol><symbol id="ico-Folder" viewBox="0 0 24 24"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></symbol><symbol id="ico-Sparkles" viewBox="0 0 24 24"><path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z"/><path d="M20 2v4"/><path d="M22 4h-4"/><circle cx="4" cy="20" r="2"/></symbol><symbol id="ico-CodeXml" viewBox="0 0 24 24"><path d="m18 16 4-4-4-4"/><path d="m6 8-4 4 4 4"/><path d="m14.5 4-5 16"/></symbol><symbol id="ico-ChevronLeft" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol><symbol id="ico-ArrowDown" viewBox="0 0 24 24"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></symbol><symbol id="ico-Play" viewBox="0 0 24 24"><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"/></symbol><symbol id="ico-Check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol><symbol id="ico-FileCode2" viewBox="0 0 24 24"><path d="M4 12.15V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.706.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2h-3.35"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/><path d="m5 16-3 3 3 3"/><path d="m9 22 3-3-3-3"/></symbol><symbol id="ico-ArrowLeft" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></symbol></defs></svg>
+
 <section class="auth-page" id="authPage" aria-label="RappForge sign in">
- <div class="auth-aside">
-  <a class="brand auth-brand" href="./" aria-label="RappForge home"><span class="mark">R<span>ƒ</span></span><span>RappForge<small>GAME LAB</small></span></a>
-  <div class="auth-hero"><div class="auth-illustration" aria-hidden="true"><div class="auth-mini"><span class="mini-dot"></span><span></span><span></span></div><div class="auth-mini-body"><div><i></i><i></i><i></i><i></i><i></i></div><div class="mini-scene"><div class="moon"></div><div class="mountain m1"></div><div class="mountain m2"></div><div class="road"></div><div class="car"></div></div></div></div>
-  <h1>Make your ideas playable.</h1><p>Build games, apps and websites with a conversation, then open the program, edit it and publish it.</p>
-  <div class="auth-feature"><span>✦</span><div><b>Local AI, no AI credits</b><small>Runs on your own computer, not a paid inference API.</small></div></div>
-  <div class="auth-feature"><span>▣</span><div><b>One organized workspace</b><small>Preview, code, downloads and publishing.</small></div></div></div>
- </div>
+
  <div class="auth-main">
-  <a class="brand mobile-auth-brand" href="./"><span class="mark">R<span>ƒ</span></span><span>RappForge</span></a>
+  <div class="auth-nav"><a class="brand" href="./" aria-label="RappForge home"><img src="./icon.svg?v=13" width="36" height="36" alt="">RappForge<span>AI</span></a><button type="button" class="muted-btn" data-install><svg aria-hidden="true" class="ico"><use href="#ico-MonitorDown"/></svg> <span data-install-label>Install app</span></button></div>
+  <div class="auth-center">
   <div id="authLoading" class="auth-loading"><span class="spinner"></span> Checking your session…</div>
   <div id="authCard" class="auth-card" hidden>
+
+   <h1 id="authTitle">Welcome back</h1><p id="authDescription">Sign in to your game studio.</p>
    <div class="auth-tabs"><button type="button" id="loginTab" class="selected">Sign in</button><button type="button" id="signupTab">Create account</button></div>
-   <h2 id="authTitle">Welcome back.</h2><p id="authDescription">Sign in to open your game lab.</p>
-   <form id="authForm" class="auth-form">
+   <form id="authForm" class="auth-form" method="post" action="/api/auth">
     <label>Username<input id="authUsername" name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required minlength="3" maxlength="24" placeholder="Your username"></label>
-    <label>Password<div class="password-wrap"><input id="authPassword" name="password" type="password" autocomplete="current-password" required minlength="12" maxlength="128" placeholder="Your password"><button id="showPassword" type="button" aria-label="Show password">Show</button></div></label>
+    <label>Password<div class="password-wrap"><input id="authPassword" name="password" type="password" autocomplete="current-password" required minlength="1" maxlength="128" placeholder="Your password"><button id="showPassword" type="button" aria-label="Show password">Show</button></div></label>
     <label id="confirmField" hidden>Confirm password<input id="authConfirm" type="password" autocomplete="new-password" minlength="12" maxlength="128" placeholder="Repeat your password"></label>
-    <div class="auth-help" id="authHelp" hidden>Use 3–24 letters, numbers, underscores or hyphens for your username and a password of at least 12 characters. No email needed; keep your password safe, as email recovery is not available.</div>
+    <div class="auth-help" id="authHelp" hidden>Use 3–24 letters, numbers, underscores or hyphens for your username and a password of at least 12 characters. There is no email recovery. Save your password.</div>
     <div id="authStatus" class="auth-status" role="status" aria-live="polite"></div>
     <button type="submit" id="authSubmit" class="primary">Sign in</button>
    </form>
-   <p class="auth-bottom">Your projects sync privately with your account. AI model downloads stay on each device.</p>
+
+   <button id="authRetry" class="outline" hidden type="button">Try again</button>
+   <div class="or"><span>or</span></div>
+   <button class="outline" id="guestBtn" type="button">Continue as guest <svg aria-hidden="true" class="ico"><use href="#ico-ArrowRight"/></svg></button>
+   <p class="auth-bottom">Guest projects stay in this browser.</p>
+  </div>
   </div>
  </div>
+ <div class="auth-art" aria-hidden="true"></div>
 </section>
 <div class="app" id="appShell" hidden>
 <aside class="sidebar" id="sidebar">
-  <a class="brand" href="./" aria-label="RappForge home"><span class="mark">R<span>ƒ</span></span><span>RappForge<small>GAME LAB</small></span></a>
-  <button class="new" id="newProject"><span>＋</span> New project</button>
-  <div class="side-label">PROJECTS</div>
-  <button class="side-option active" id="workspaceNav" hidden>▤ <span>Projects</span></button>
-  <input id="projectSearch" class="side-search" type="search" placeholder="Search projects" aria-label="Search projects"><div id="projectList" class="project-list"></div><button class="side-option" id="legacyImport" hidden>↥ <span>Import old projects</span></button>
+  <div class="side-top"><a class="brand" href="./" aria-label="RappForge home"><img src="./icon.svg?v=13" width="36" height="36" alt="">RappForge<span>AI</span></a><button type="button" class="icon" id="collapseSide" title="Collapse sidebar" aria-label="Collapse sidebar"><svg aria-hidden="true" class="ico"><use href="#ico-PanelLeft"/></svg></button></div>
+  <button class="new" id="newProject"><svg aria-hidden="true" class="ico"><use href="#ico-SquarePen"/></svg> New project</button>
+  <label class="search"><svg aria-hidden="true" class="ico"><use href="#ico-Search"/></svg><input id="projectSearch" type="search" placeholder="Search projects" aria-label="Search projects"></label>
+  <button class="side-option" id="importBtn"><svg aria-hidden="true" class="ico"><use href="#ico-FolderOpen"/></svg> Import HTML</button>
+  <button class="side-option" id="legacyImport" hidden><svg aria-hidden="true" class="ico"><use href="#ico-Import"/></svg> Import old projects</button>
+  <div class="side-label">Projects</div>
+  <div id="projectList" class="project-list"></div>
   <div class="side-bottom">
-    <details class="project-tools"><summary>Project tools</summary><button class="side-option" id="renameBtn">✎ <span>Rename project</span></button><button class="side-option" id="importBtn">↑ <span>Import HTML</span></button>
-    <button class="side-option" id="settingsBtn">⚙ <span>AI settings</span></button><button class="side-option" id="deleteProject">− <span>Delete project</span></button>
-    </details><div class="engine-card"><i id="engineDot"></i><span><b id="sideEngine">Instant builder</b><small id="engineSub">Ready · no download</small></span></div><button class="account-card" id="accountButton"><span class="account-avatar" id="accountAvatar">R</span><span><b id="accountName">Account</b><small>Account & sign out</small></span><span>›</span></button>
+    <button class="side-option" id="settingsBtn"><svg aria-hidden="true" class="ico"><use href="#ico-Settings2"/></svg> AI settings</button>
+    <button class="side-option" id="installBtn" type="button"><svg aria-hidden="true" class="ico"><use href="#ico-MonitorDown"/></svg> <span data-install-label>Install app</span></button>
+    <button class="account-card" id="accountButton"><span class="account-avatar" id="accountAvatar">R</span><span><b id="accountName">Account</b><small id="accountCaption">Account &amp; sign out</small></span><svg aria-hidden="true" class="ico"><use href="#ico-Ellipsis"/></svg></button>
   </div>
 </aside>
+<button class="scrim" id="navScrim" aria-label="Close sidebar"></button>
 <main>
 <header class="topbar">
-  <div class="top-left"><button id="mobileNav" aria-label="Toggle projects" class="icon mobile">☰</button><span class="crumb">Workspace</span><span class="slash">/</span><b id="projectTitle">Untitled project</b></div>
-  <div class="top-right"><span class="save-status" id="saveStatus">Saved locally</span><button id="modelButton" class="outline"><span class="tiny-led" id="topLed"></span><span id="topEngine">Set up AI</span></button><button id="studioToggle" class="outline" aria-label="Toggle program panel" title="Toggle program panel">▣ <span>Studio</span></button><button id="exportBtn" class="outline" disabled>↓ Download</button><button id="publishBtn" class="primary" disabled>↗ Publish</button></div>
+ <div class="top-left">
+  <button type="button" class="icon" id="mobileNav" title="Toggle projects" aria-label="Toggle projects"><svg aria-hidden="true" class="ico"><use href="#ico-PanelLeft"/></svg></button>
+  <details id="projectMenu"><summary><b id="projectTitle">Untitled project</b><svg aria-hidden="true" class="ico"><use href="#ico-ChevronDown"/></svg></summary>
+   <div class="popup"><button id="renameBtn"><svg aria-hidden="true" class="ico"><use href="#ico-Pencil"/></svg> Rename project</button><button id="clearThread"><svg aria-hidden="true" class="ico"><use href="#ico-Eraser"/></svg> Clear conversation</button><button id="deleteProject" class="red"><svg aria-hidden="true" class="ico"><use href="#ico-Trash2"/></svg> Delete project</button></div>
+  </details>
+ </div>
+ <div class="top-right">
+  <span class="save-status" id="saveStatus">Saved locally</span>
+  <button id="modelButton" class="model-btn"><span class="tiny-led" id="topLed"></span><span id="topEngine">Set up AI</span><svg aria-hidden="true" class="ico"><use href="#ico-ChevronDown"/></svg></button>
+  <button id="studioToggle" class="outline" aria-label="Toggle program panel" title="Toggle program panel" hidden><svg aria-hidden="true" class="ico"><use href="#ico-PanelRight"/></svg><span>Studio</span></button>
+  <button id="exportBtn" class="icon" aria-label="Download program" title="Download program" hidden><svg aria-hidden="true" class="ico"><use href="#ico-Download"/></svg></button>
+  <button id="publishBtn" title="Publish project" aria-label="Publish project" class="primary" hidden><svg aria-hidden="true" class="ico"><use href="#ico-Upload"/></svg><span>Publish</span></button>
+ </div>
 </header>
-<div class="work">
-  <section class="conversation" aria-label="Build conversation">
-    <div class="chat-head"><div class="chat-name"><span class="spark">✦</span><div><b>Build assistant</b><small id="chatMode">Instant builder · no AI</small></div></div><button class="icon" id="clearThread" title="New conversation" aria-label="Clear conversation">↺</button></div>
+<div class="work chat-only">
+  <section class="conversation empty-chat" aria-label="Build conversation">
+    <div id="welcome" class="welcome">
+      <h1 id="welcomeTitle">What do you want to build?</h1>
+    </div>
     <div class="scroll" id="chatScroll">
-      <div id="welcome" class="welcome">
-        <div class="welcome-mark"><span>✦</span></div>
-        <h1>What will you build today?</h1>
-        <p>Build a playable game right away, refine it with local AI, or ask a question.</p><div class="start-choices"><button id="quickAI" class="start-ai"><span>✦</span><div><b>Activate real AI</b><small>Play first, refine in the background</small></div><span>›</span></button><button id="quickInstant" class="start-instant"><span>▷</span><div><b>Start instantly</b><small>Create games without limits or downloads</small></div><span>›</span></button></div><div class="examples-caption">Try a game</div>
-        <div class="suggestions">
-          <button data-prompt="Create a neon arcade racer with three levels called Neon Circuit"><span class="s-icon orange">▰</span><b>Neon racer</b><small>Race, dodge and boost</small></button>
-          <button data-prompt="Create a forest platform adventure with four stages called Wildlight"><span class="s-icon green">◇</span><b>Forest adventure</b><small>Explore and collect</small></button>
-          <button data-prompt="Create a futuristic space combat game with three waves called Starfall"><span class="s-icon blue">✧</span><b>Space combat</b><small>Survive enemy waves</small></button>
-          <button data-prompt="Create an arcade football game with 3 matches called Floodlight League"><span class="s-icon green">⚽</span><b>Arcade football</b><small>Dribble, score and defend</small></button>
-          <button data-prompt="Create a first-person icy dungeon exploration game with three levels called Frost Vault"><span class="s-icon purple">⌖</span><b>3D exploration</b><small>First-person maze</small></button>
-        </div>
-      </div>
       <div id="messages" class="messages" aria-live="polite"></div>
     </div>
     <div class="composer-wrap"><div id="modelBanner" class="model-banner" hidden><div><strong id="modelBannerTitle">Preparing AI</strong><small id="modelBannerText"></small></div><button id="modelBannerCancel" class="outline">Stop setup</button></div><div id="buildProgress" class="progress" hidden><span class="spinner"></span><span id="progressText"></span><button id="cancelBtn">Cancel</button></div>
-      <div id="refineBanner" class="model-banner refinement" hidden><div><strong>Game refinement</strong><small id="refineMessage"></small></div><div class="refine-actions"><button id="stopRefinement" class="outline">Stop</button><button id="applyRefinement" class="primary" hidden>Apply AI refinement</button></div></div><div id="streamBox" class="stream-box" hidden><small>MODEL OUTPUT · LIVE</small><pre id="streamText"></pre></div><form id="composer" class="composer"><div class="attachment-chip" id="attachmentChip" hidden><span id="attachmentName"></span><button id="clearAttachment" type="button" aria-label="Remove attachment">×</button></div>
-        <textarea id="prompt" placeholder="Describe a game, app, website or change…" maxlength="12000" rows="3" aria-label="Describe your game"></textarea>
-        <div class="composer-foot"><button id="attachBtn" type="button" class="icon" aria-label="Attach text or code file" title="Attach text or code file">＋</button><select id="mode" aria-label="Generation mode"><option value="instant">Instant game</option><option value="game">AI game · fast + refine</option><option value="ai">Custom code (AI)</option><option value="chat">Ask AI</option></select><span class="enter-help">Enter to build</span><button class="send" id="send" type="submit" title="Build" aria-label="Build">↑</button></div>
+      <div id="refineBanner" class="model-banner refinement" hidden><div><strong>Game refinement</strong><small id="refineMessage"></small></div><div class="refine-actions"><button id="stopRefinement" class="outline">Stop</button><button id="applyRefinement" class="primary" hidden>Apply AI refinement</button></div></div><div id="streamBox" class="stream-box" hidden><small>Live response</small><pre id="streamText"></pre></div><form id="composer" class="composer"><div class="attachment-chip" id="attachmentChip" hidden><span id="attachmentName"></span><button id="clearAttachment" type="button" aria-label="Remove attachment">×</button></div>
+
+        <textarea id="prompt" dir="auto" placeholder="Describe your game…" maxlength="12000" rows="1" aria-label="Message"></textarea>
+        <div class="composer-foot">
+          <button type="button" class="icon" id="attachBtn" title="Attach text or code file" aria-label="Attach text or code file"><svg aria-hidden="true" class="ico"><use href="#ico-Plus"/></svg></button>
+          <label class="mode-pick"><span class="mode-icon"><svg aria-hidden="true" class="ico"><use href="#ico-Gamepad2"/></svg></span><span id="modeName">Instant game</span><svg aria-hidden="true" class="ico"><use href="#ico-ChevronDown"/></svg>
+           <select id="mode" aria-label="Generation mode"><option value="instant">Instant game</option><option value="game">AI game planner</option><option value="ai">AI coding</option><option value="chat">Ask AI</option></select>
+          </label>
+          <button class="send" id="send" type="submit" title="Build" aria-label="Build"><svg aria-hidden="true" class="ico"><use href="#ico-ArrowUp"/></svg></button>
+        </div>
       </form>
-      <div class="footnote" id="footnote">Instant uses built-in game logic. Activate AI for custom code.</div>
+      <div class="footnote" id="footnote"></div>
+    </div>
+    <div class="inspire" id="inspire">
+      <div class="sample-head"><b>Start with a game</b><button id="allGames" aria-expanded="false">View all <svg aria-hidden="true" class="ico"><use href="#ico-ChevronRight"/></svg></button></div>
+      <div class="suggestions">
+        <button type="button" data-prompt="Create a neon arcade racer with three levels called Neon Circuit" class="sample sample-0"><div class="sample-art"></div><div class="sample-title">Neon Circuit<svg aria-hidden="true" class="ico"><use href="#ico-ArrowUpRight"/></svg></div></button><button type="button" data-prompt="Create a forest platform adventure with four stages called Forest Quest" class="sample sample-1"><div class="sample-art"></div><div class="sample-title">Forest Quest<svg aria-hidden="true" class="ico"><use href="#ico-ArrowUpRight"/></svg></div></button><button type="button" data-prompt="Create a futuristic space combat game with three waves called Orbital Drift" class="sample sample-2"><div class="sample-art"></div><div class="sample-title">Orbital Drift<svg aria-hidden="true" class="ico"><use href="#ico-ArrowUpRight"/></svg></div></button><button type="button" data-prompt="Create an arcade football game with 3 matches called Floodlight League" class="sample sample-3"><div class="sample-art"></div><div class="sample-title">Floodlight League<svg aria-hidden="true" class="ico"><use href="#ico-ArrowUpRight"/></svg></div></button><button type="button" data-prompt="Create a first-person icy dungeon exploration game with three levels called Frost Vault" class="sample sample-4"><div class="sample-art"></div><div class="sample-title">Frost Vault<svg aria-hidden="true" class="ico"><use href="#ico-ArrowUpRight"/></svg></div></button><button type="button" data-prompt="Create a desert arena survival game with 3 waves called Dust Patrol" class="sample sample-5"><div class="sample-art"></div><div class="sample-title">Dust Patrol<svg aria-hidden="true" class="ico"><use href="#ico-ArrowUpRight"/></svg></div></button>
+      </div>
     </div>
   </section>
   <section class="studio" aria-label="Game workspace">
-    <div class="studio-head"><div class="view-tabs"><button data-view="preview" class="selected">▶ Preview</button><button data-view="code">⌘ Code</button><button data-view="console">▤ Console <span id="errorCount"></span></button></div>
-      <div class="studio-actions"><button class="icon" id="copyView" title="Copy source" aria-label="Copy source" disabled>⧉</button><a id="openGame" class="icon" title="Open game in new tab" aria-label="Open game in new tab" target="_blank" rel="noopener" hidden>↗</a><button class="icon" id="undo" title="Restore previous version" aria-label="Undo" disabled>↶</button><button class="icon" id="play" title="Run game" aria-label="Run game" disabled>▷</button><button class="icon" id="fullscreen" title="Full screen" aria-label="Full screen" disabled>⛶</button></div></div>
+
+    <div class="studio-head"><div class="view-tabs"><button data-view="preview" class="selected">Preview</button><button data-view="code">Code</button><button data-view="console">Console <span id="errorCount"></span></button></div>
+      <div class="studio-actions"><button type="button" class="icon" id="copyView" title="Copy source" aria-label="Copy source"><svg aria-hidden="true" class="ico"><use href="#ico-Copy"/></svg></button><a id="openGame" class="icon" title="Open in new tab" aria-label="Open game in new tab" target="_blank" rel="noopener" hidden><svg aria-hidden="true" class="ico"><use href="#ico-ExternalLink"/></svg></a><button type="button" class="icon" id="undo" title="Undo" aria-label="Undo"><svg aria-hidden="true" class="ico"><use href="#ico-Undo2"/></svg></button><button type="button" class="icon" id="play" title="Run game" aria-label="Run game"><svg aria-hidden="true" class="ico"><use href="#ico-RotateCw"/></svg></button><button type="button" class="icon" id="fullscreen" title="Full screen" aria-label="Full screen"><svg aria-hidden="true" class="ico"><use href="#ico-Maximize"/></svg></button><button type="button" class="icon" id="dismissStudio" title="Close preview" aria-label="Close preview"><svg aria-hidden="true" class="ico"><use href="#ico-X"/></svg></button></div></div>
     <div class="studio-area">
       <div class="preview-tab" id="previewTab">
-        <div class="empty" id="empty"><div class="preview-demo"><div class="demo-bar"><i></i><i></i><i></i><span>GAME PREVIEW</span></div><div class="demo-world"><div class="moon"></div><div class="mountain m1"></div><div class="mountain m2"></div><div class="road"></div><div class="car"><i></i><i></i></div><div class="demo-scanner"></div><span class="demo-label">READY TO RENDER</span></div></div><h2>Your next game starts here.</h2><p>Send a prompt and a playable preview will appear.</p></div>
+        <div class="empty" id="empty">Build a program to preview it here.</div>
         <iframe id="preview" title="Sandboxed game preview" sandbox="allow-scripts" referrerpolicy="no-referrer" hidden></iframe>
       </div>
       <div class="editor-tab" id="codeTab" hidden><div class="editor-head"><span><i></i> index.html</span><button id="copyCode" class="outline" disabled>Copy code</button></div><textarea id="source" spellcheck="false" placeholder="Generated game source appears here…" aria-label="Game code editor"></textarea></div>
@@ -105,15 +127,18 @@
 </div>
 <input type="file" id="attachInput" accept=".txt,.md,.json,.js,.ts,.py,.html,.css,.csv,.xml,.glsl,.c,.cpp,.cs,.java" hidden><input type="file" id="importInput" accept=".html,.htm,text/html" hidden>
 <dialog id="settings">
-  <div class="dialog-top"><div><h2>Choose your engine</h2><p>Code is generated on your device. No paid API key.</p></div><button id="closeSettings" class="icon" aria-label="Close settings">×</button></div>
+  <div class="dialog-top"><div><h2>Local AI</h2><p>Choose one model to run on this computer.</p></div><button id="closeSettings" class="icon" aria-label="Close settings">×</button></div>
   <div class="model-options">
-    <label class="model-row"><input type="radio" name="model" value="tiny" checked><span><b>Qwen Coder 0.5B</b><small>Small model · about 555–862 MB download</small></span><span class="tag">LIGHT</span></label>
-    <label class="model-row"><input type="radio" name="model" value="balanced"><span><b>Qwen Coder 1.5B</b><small>More capable · 753 MB GGUF Q2 · temporary memory</small></span><span class="tag">QUALITY</span></label>
+    <label class="model-row"><input type="radio" name="model" value="tiny" checked><span><b>Qwen Coder 0.5B</b><small>Faster on laptops · 555–862 MB</small></span><span class="tag">Fast</span></label>
+    <label class="model-row"><input type="radio" name="model" value="balanced"><span><b>Qwen Coder 1.5B</b><small>Larger model · 753 MB · uses temporary memory</small></span><span class="tag">Quality</span></label>
+
+    <label class="model-row"><input type="radio" name="model" value="file"><span><b>Use a local GGUF model</b><small>For more powerful PCs with larger coding models</small></span></label>
   </div>
+  <div id="fileModel" hidden><label>Choose a compatible GGUF Instruct file<input type="file" id="ggufFile" accept=".gguf"></label><p>The file stays on your PC. Larger models need more RAM. Compatibility depends on your file and browser.</p></div>
   <label class="device-label">Compute <select id="device"><option value="auto" selected>Automatic · GPU first</option><option value="wasm">Multi-core CPU fallback</option><option value="webgpu">WebGPU only</option></select></label>
-  <div class="model-notice">Start with 0.5B on laptops. Automatic tries the GPU, then multi-core CPU. The 1.5B uses temporary memory rather than writing a large private model cache; it may download again after closing the page. Ready means actual text inference passed. Keep building while models initialize.</div><div class="model-meter" id="modelMeter" hidden><div id="modelMeterBar"></div></div>
-  <div id="modelStatus" class="model-status" role="status">No coding model loaded. Choose 0.5B CPU first.</div>
-  <div class="model-actions"><button id="loadModel" class="primary">Download & activate</button><button id="unloadModel" class="outline">Stop / unload AI</button></div><div class="model-notice" id="modelStorage"></div><button id="clearModels" class="outline">Clear AI downloads</button>
+  <div class="model-notice">Automatic tries your GPU first. If it fails, try CPU. The 1.5B model may download again after you close this tab.</div><div class="model-meter" id="modelMeter" hidden><div id="modelMeterBar"></div></div>
+  <div id="modelStatus" class="model-status" role="status">You can keep building while the model loads.</div>
+  <div class="model-actions"><button id="loadModel" class="primary">Download & activate</button><button id="unloadModel" class="outline">Unload AI</button></div><div class="model-notice" id="modelStorage"></div><button id="clearModels" class="outline">Clear AI downloads</button>
   <div class="model-links"><a href="https://huggingface.co/onnx-community/Qwen2.5-Coder-0.5B-Instruct" target="_blank" rel="noopener noreferrer">Model source ↗</a><a href="https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct-GGUF" target="_blank" rel="noopener noreferrer">1.5B source ↗</a></div>
 </dialog>
 <dialog id="downloadDialog">
@@ -148,12 +173,13 @@
 <dialog id="accountDialog">
  <div class="dialog-top"><div><h2>My account</h2><p id="accountDetail"></p></div><button id="closeAccount" class="icon" aria-label="Close account">×</button></div>
  <div class="account-info"><b>AI usage</b><span>Unlimited local requests</span><small>No AI credits or paid inference API. Device and hosting limits still apply. <span id="usageCount">0 AI requests on this device</span></small></div>
- <div class="account-info"><b>Saved projects</b><span id="accountProjectCount"></span><small>Syncs to your account across devices, up to 3.5 MB per workspace. Local copies are kept.</small></div>
- <button class="outline account-action" id="syncNow">Refresh cloud sync</button><button class="outline account-action" id="installApp" hidden>Install app</button><button class="outline account-action" id="signOut">Sign out</button>
+ <div class="account-info" id="storageInfo"><b>Saved projects</b><span id="accountProjectCount"></span><small>Your account syncs up to 3.5 MB across devices.</small></div>
+ <button class="outline account-action" id="syncNow">Refresh cloud sync</button><button class="outline account-action" id="signOut">Sign out</button>
  <details class="delete-details"><summary>Delete account</summary><p>Permanently removes this account, cloud projects and its local projects on this browser. Download anything you want to keep first.</p><label>Current password <input id="deletePassword" type="password" autocomplete="current-password"></label><button id="deleteAccount" class="danger-button">Delete my account</button></details>
  <div id="accountStatus" class="model-status" role="status"></div>
 </dialog>
-<script type="module" src="auth-client.mjs?v=12"></script>
-<script type="module" src="/install.mjs"></script>
+<dialog id="renameDialog"><form method="dialog" id="renameForm"><div class="dialog-top"><h2>Rename project</h2><button class="icon" id="cancelRename" type="button" aria-label="Cancel rename"><svg aria-hidden="true" class="ico"><use href="#ico-X"/></svg></button></div><input id="projectNameInput" type="text" aria-label="Project name" maxlength="80" required><button class="primary">Save name</button></form></dialog>
+<script type="module" src="auth-client.mjs?v=13"></script>
+<script type="module" src="./install.mjs?v=13"></script>
 </body>
 </html>

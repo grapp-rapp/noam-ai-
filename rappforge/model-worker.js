@@ -10,7 +10,7 @@ const progress=p=>{
  else if(p.status==='done')report('progress',{stage:'initialize',message:'File downloaded · preparing model runtime…'});
  else if(p.status==='ready')report('progress',{stage:'initialize',message:'Files ready · initializing inference session…'});
 };
-async function runModel(messages,maxTokens,stream=false,choices=null){
+async function runModel(messages,maxTokens,stream=false,choices=null,code=false){
  let streamed='',last=0;
  const options={max_new_tokens:maxTokens,do_sample:false,return_full_text:false};
  if(choices?.length){
@@ -18,15 +18,26 @@ async function runModel(messages,maxTokens,stream=false,choices=null){
   // menu of valid designs. This is genuine model inference, not a canned pick.
   const ids=choices.flatMap(c=>[''+c,' '+c].map(v=>generator.tokenizer.encode(v,{add_special_tokens:false}))).filter(a=>a.length===1).map(a=>Number(a[0]));
   if(!ids.length)throw Error('Tokenizer could not encode design options.');
-  const allowed=new Set(ids);
+  const allowed=[...new Set(ids)];
   class ChoiceProcessor extends library.LogitsProcessor{
-   _call(inputIds,logits){let vocab=logits.dims.at(-1),values=logits.data;for(let i=0;i<values.length;i++)if(!allowed.has(i%vocab))values[i]=-Infinity;return logits}
+   _call(inputIds,logits){
+    const vocab=logits.dims.at(-1),values=logits.data;
+    for(let offset=0;offset<values.length;offset+=vocab){
+     const kept=allowed.map(id=>values[offset+id]);
+     values.fill(-Infinity,offset,offset+vocab);
+     allowed.forEach((id,i)=>{if(id<vocab)values[offset+id]=kept[i]});
+    }
+    return logits
+   }
   }
   let list=new library.LogitsProcessorList();list.push(new ChoiceProcessor());options.logits_processor=list;options.max_new_tokens=1;
  }
  if(stream&&library.InterruptableStoppingCriteria){stopper=new library.InterruptableStoppingCriteria();options.stopping_criteria=stopper;}
  if(stream)options.streamer=new library.TextStreamer(generator.tokenizer,{skip_prompt:true,skip_special_tokens:true,callback_function:chunk=>{
-   streamed+=chunk;let now=Date.now();if(now-last>400){last=now;report('generating',{chars:streamed.length,text:streamed.slice(-12000)})}
+   streamed+=chunk;
+   // No need to spend tokens on prose or repeated copies after a complete file.
+   if(code&&/<\/html\s*>/i.test(streamed))stopper?.interrupt();
+   let now=Date.now();if(now-last>220){last=now;report('generating',{chars:streamed.length,text:streamed.slice(-12000)})}
  }});
  const output=await generator(messages,options);
  let text=output?.[0]?.generated_text;
@@ -48,7 +59,7 @@ async function load(id,choice){
    generator=await library.pipeline('text-generation',modelIds[id],{device,dtype,progress_callback:progress});
    report('progress',{stage:'warmup',device,message:'Model runtime loaded · running a real one-token inference test…'});
    // A successful one-token generation proves the runtime can actually execute.
-   const check=await runModel([{role:'user',content:'Say OK.'}],4);if(typeof check!=='string'||!check.trim())throw Error('Self-test produced no output.');
+   const check=await runModel([{role:'user',content:'1+1?'}],1,false,['1','2','3']);if(!/^[123]$/.test(check?.trim()||''))throw Error('Model failed the one-token design check.');
    active={id,device,dtype};
  };
  try{await tryDevice(useGPU?'webgpu':'wasm')}
@@ -62,9 +73,10 @@ self.onmessage=async({data})=>{
   else if(data.type==='generate'){
    if(!generator||!active)throw Error('Activate a model first.');
    report('generating',{chars:0,text:''});
-   let text=await runModel(data.messages,Math.min(3072,data.maxTokens||256),!data.choices,data.choices);
+   let text=await runModel(data.messages,Math.min(3072,data.maxTokens||256),!data.choices?.length,data.choices,data.code===true);
    if(cancelled){report('cancelled');return}
    if(typeof text!=='string'||!text.trim())throw Error('The model produced no text.');
+   if(data.choices?.length&&!data.choices.map(String).includes(text.trim()))throw Error('Model returned an invalid design choice.');
    report('result',{text});
   }
  }catch(e){if(cancelled)report('cancelled');else report('error',{message:String(e?.message||e).slice(0,900)})}

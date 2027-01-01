@@ -1,6 +1,6 @@
 // Short, validated neural refinement. The instant compiler already constructs the
 // playable program; this bounded model request only chooses design refinements.
-import {parseStarter,labels,resolveGamePlan} from './engine.mjs';
+import {parseStarter,labels,resolveGamePlan} from './engine.mjs?v=13';
 const themes=['neon','forest','desert','frost'],difficulties=['easy','normal','hard'];
 export function fastPlanPrompt(brief,base,previous=null){
  if(!base)return [{role:'system',content:'Choose a playable game. Return only JSON with genre (platform,arena,racing,space,dungeon,sports), title, theme (neon,forest,desert,frost), difficulty (easy,normal,hard), levels (1-8), seed (integer). No explanation.'},{role:'user',content:String(brief).slice(0,600)}];
@@ -40,7 +40,7 @@ function alternatives(brief,base,previous){
 export function fastChoicePrompt(brief,base,previous){
  if(!base)return [{role:'user',content:'Choose 1 platform, 2 survival, 3 race, 4 space, 5 maze, 6 football: '+String(brief).slice(0,120)}];
  const choices=alternatives(brief,base,previous);
- return [{role:'user',content:`${base.theme} ${base.genre}, ${base.levels} stages: choose 1 original map, 2 new map, 3 new ${choices[2].difficulty} map.`}];
+ return [{role:'user',content:`${String(brief).slice(0,120)}. Choose 1 original map, 2 new map, 3 new ${choices[2].difficulty} map.`}];
 }
 export function fastChoiceResult(output,brief,base,previous=null){
  const match=String(output).trim().match(/^(?:option\s*)?([1-6])(?:[.\s!:)\n]|$)/i);

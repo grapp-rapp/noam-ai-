@@ -24,7 +24,10 @@ export function createAuth({store,secret,origin='https://rappforge-game-lab.verc
   let path=ratePath(kind,value),window=Math.floor(now()/ms);
   for(let attempt=0;attempt<4;attempt++){
    let old=await store.read(path),count=old?.data?.window===window?old.data.count:0;
-   if(count>=max)throw new HttpError(429,'Too many attempts. Wait a little before trying again.');
+   if(count>=max){
+    const wait=Math.max(1,Math.ceil(((window+1)*ms-now())/60000));
+    throw new HttpError(429,'Too many attempts. Try again in '+wait+' minute'+(wait===1?'':'s')+', or continue as a guest.');
+   }
    let ok=await store.write(path,{window,count:count+1},{etag:old?.etag,create:!old,ttlDays:1});
    if(ok)return;
   }
@@ -48,11 +51,14 @@ export function createAuth({store,secret,origin='https://rappforge-game-lab.verc
    if(!body||typeof body!=='object'||Array.isArray(body)||JSON.stringify(body).length>4096)return response(400,{error:'Invalid request'});
    const action=body.action;
    if(action==='logout'){
-    const session=await getSession(headers.cookie);if(session)await store.remove(session.path);
+    const session=await getSession(headers.cookie);
+    if(session&&headers['x-rappforge-account']&&headers['x-rappforge-account']!==session.account.id)return response(403,{error:'Your signed-in account changed. Reload this tab.'});
+    if(session)await store.remove(session.path);
     return response(200,{user:null},{'Set-Cookie':cookie()});
    }
    if(action==='delete'){
     const session=await getSession(headers.cookie);if(!session)return response(401,{error:'Sign in first'});
+    if(headers['x-rappforge-account']&&headers['x-rappforge-account']!==session.account.id)return response(403,{error:'Your signed-in account changed. Reload this tab.'});
     if(!validPassword(body.password))return response(400,{error:'Enter your current password'});
     await limit('delete',session.account.id,5,900000);
     if(!await verifyPassword(body.password,session.account))return response(401,{error:'Password is incorrect'});

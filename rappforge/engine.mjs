@@ -23,7 +23,7 @@ export function parseStarter(prompt,previous){
  else if(/\b(rac(?:e|er|ing)|cars?|rally)\b/i.test(text))genre='racing';
  else if(/\b(football|soccer|goalkeeper|penalty)\b/i.test(text))genre='sports';
  else if(/\b(platform(?:er|ing)?|parkour)\b/i.test(text))genre='platform';
- if(!old&&!genre)return {clarification:'Instant builder supports racing, platform adventures, arena survival, space combat, arcade football and first-person mazes. Choose one of those, or activate AI coder for arbitrary original game code.'};
+ if(!old&&!genre)return {clarification:'Instant builder supports racing, platform adventures, arena survival, space combat, arcade football and first-person mazes. Choose one of those, or use AI coding to write a custom program.'};
  let spec={...(old||{genre,title:titles[genre],theme:'neon',difficulty:'normal',levels:3,seed:42})};
  if(genre&&genre!==spec.genre){spec.genre=genre;spec.title=titles[genre];changes.push(labels[genre])}
  if(theme&&theme!==spec.theme){spec.theme=theme;changes.push(theme+' theme')}
@@ -43,7 +43,7 @@ export function parseStarter(prompt,previous){
  else if(/\b(new map|random map|different map|new layout|different layout|randomize)\b/i.test(text)){spec.seed=(Math.imul(spec.seed,1664525)+1013904223)>>>0;changes.push('new map')}
  let title=text.match(/\b(?:call it|name it|called|named|title\s*:)\s*(?:"([^"]+)"|“([^”]+)”|([^\n.!?;,]+))/i);
  if(title){let name=title.slice(1).find(Boolean).trim().slice(0,80);if(name&&name!==spec.title){spec.title=name;changes.push('title: '+name)}}
- if(old&&!changes.length)return{clarification:'I can change the genre, theme, difficulty, stages, name or map. For a new mechanic, select AI coder and load a model. Try “make it harder” or “add two stages”.'};
+ if(old&&!changes.length)return{clarification:'I can change the genre, theme, difficulty, stages, name or map. For a new mechanic, select AI coding. Try “make it harder” or “add two stages”.'};
  return {spec,changes};
 }
 export function compileStarter(shell,runtime,spec){
@@ -57,11 +57,20 @@ export function extractHTML(text){
  let tail=text.slice(start),end=tail.search(/<\/html\s*>/i);
  if(end<0)throw Error('The model ran out of space before finishing the file. Try a simpler game or split the task.');
  let output=tail.slice(0,end+tail.slice(end).match(/<\/html\s*>/i)[0].length);
- if(output.length>250000||!/<script\b/i.test(output))throw Error('The response is too large or has no JavaScript gameplay.');
+ if(output.length>250000||!/<(?:body|script)\b/i.test(output))throw Error('The response is too large or has no page content.');
  return output;
 }
+// These are reminders, never a claim that runtime behavior is verified.
+export function reviewProgram(html,brief){
+ const scripts=Array.from(html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi),x=>x[1]).join('\n');
+ const needs=[];
+ if(/\b(game|clicker|win|score|counter|button|interactive)\b/i.test(brief)&&!scripts.trim()&&!/\son(click|input|submit)\s*=/i.test(html))needs.push('interactivity');
+ if(/\b(win|victory|game over|winner|lose|winning)\b/i.test(brief)&&!/(?:\bif\s*\(|>=|===|<=|\bswitch\s*\()/.test(scripts))needs.push('the end condition');
+ if(/\b(restart|reset|play again)\b/i.test(brief)&&!/(?:restart|reset|reload|again)/i.test(html))needs.push('restart');
+ return needs;
+}
 export function makePrompt(prompt,source,errors=[]){
- const system='You are RappForge, an original browser application and game programmer. Return one complete working HTML document only, with inline CSS and JavaScript. Use Canvas, DOM or WebGL without external libraries, network, tracking, downloads, or music. For games include a clear goal, working keyboard/touch controls and restart. For apps include functional controls and real local behavior. Prioritize finishing a complete, polished small program over excessive features. Avoid copying existing games, interfaces or assets. Never claim code was tested.';
+ const system='Write one short complete HTML file only. Use inline CSS and JavaScript. No external assets, network or music. Use original designs. For games implement controls, scoring, win or loss checks and restart. Finish with </html>.';
  if(source&&source.length>13000)throw Error('This project is too long for a small local model. Use a shorter custom game or export and edit the source.');
  return [{role:'system',content:system},{role:'user',content:source?'Revise this complete program per the request, preserving existing features. Return the entire updated HTML.\nRequest: '+prompt+'\nPreview errors: '+errors.slice(0,8).join('\n').slice(0,1500)+'\nCurrent HTML:\n'+source:'Create a complete original browser program based on this brief:\n'+prompt.slice(0,10000)}];
 }

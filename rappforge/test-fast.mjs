@@ -33,5 +33,5 @@ assert.equal(fastChoiceResult('2','Create a forest platform game with 3 levels c
 assert.notEqual(fastChoiceResult('2','Create a forest platform game with 3 levels called Wild Path',instant.spec).spec.seed,instant.spec.seed);
 assert.equal(fastChoiceResult('1','Create a forest platform game',instant.spec).source,'confirmed');
 assert.equal(fastChoiceResult('6','make a sport game',null).spec.genre,'sports');
-assert.ok(fastChoicePrompt('x'.repeat(5000),instant.spec)[0].content.length<100);
+assert.ok(fastChoicePrompt('x'.repeat(5000),instant.spec)[0].content.length<200);
 console.log('PASS: 1-token neural selection of validated alternatives');

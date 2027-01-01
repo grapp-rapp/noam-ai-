@@ -1,13 +1,14 @@
-import {parseStarter,compileStarter,extractHTML,makePrompt,buildPreview,labels,slug,makeGamePlanPrompt,resolveGamePlan} from './engine.mjs?v=9';
+import {parseStarter,compileStarter,extractHTML,reviewProgram,makePrompt,buildPreview,labels,slug,makeGamePlanPrompt,resolveGamePlan} from './engine.mjs?v=13';
 import {publishGitHub,publishVercel} from './publishing.mjs';
 import {makeZip} from './zip.mjs';
-import {getAccount,endAccount} from './auth-client.mjs?v=9';
-import {cloudRequest} from './cloud-client.mjs';
-import {GGUFEngine,clearModelDownloads} from './gguf-engine.mjs?v=11';
-import {fastChoicePrompt,fastChoiceResult,buildInstantPlan,availableRefinement,samePlan} from './fast-plan.mjs?v=12';
+import {getAccount,endAccount,cloudRequest} from './cloud-client.mjs?v=13';
+import {GGUFEngine,clearModelDownloads} from './gguf-engine.mjs?v=13';
+import {fastChoicePrompt,fastChoiceResult,buildInstantPlan,availableRefinement,samePlan} from './fast-plan.mjs?v=13';
 const account=getAccount();
 if(!account)throw Error('Sign in first.');
 const $=id=>document.getElementById(id), MAX=250000, LEGACY_KEY='rappforge-web-v1', KEY='rappforge-web-account-v1:'+account.id;
+const svgIcon=name=>{const svg=document.createElementNS('http://www.w3.org/2000/svg','svg'),use=document.createElementNS('http://www.w3.org/2000/svg','use');svg.setAttribute('class','ico');svg.setAttribute('aria-hidden','true');use.setAttribute('href','#ico-'+name);svg.append(use);return svg};
+let modelFile=null,queued=null,cancelBuildTimer=null;
 let legacyImported=false,revision=null,dirty=false,cloudReady=false,cloudTimer=null,syncing=false,cloudConflict=false,accountDeleted=false,change=0,lastCloudText=null,cloudRetries=0;
 const uid=()=>crypto.randomUUID?crypto.randomUUID():Math.random().toString(36).slice(2)+Date.now();
 const USAGE=KEY+':usage';function countUsage(){try{localStorage.setItem(USAGE,String(Math.min(999999999,(Number(localStorage.getItem(USAGE))||0)+1)))}catch{}}
@@ -20,7 +21,7 @@ function usable(p){return p&&typeof p.id==='string'&&typeof p.html==='string'&&p
 function applyWorkspace(s){if(s&&Array.isArray(s.projects)){projects=s.projects.filter(usable).slice(0,12);currentId=s.currentId;legacyImported=!!s.legacyImported}if(!projects.length){let p=blank();projects=[p];currentId=p.id}if(!current())currentId=projects[0].id}
 function loadStore(){try{const s=JSON.parse(localStorage.getItem(KEY)||'null');if(s){revision=s.revision||null;dirty=!!s.dirty;applyWorkspace(s)}}catch{}if(!projects.length)applyWorkspace(null)}
 function snapshotWorkspace(){return {projects:projects.map(({editing,...p})=>p),currentId,legacyImported}}
-function persist(){clearTimeout(saveTimer);if(accountDeleted)return;try{localStorage.setItem(KEY,JSON.stringify({...snapshotWorkspace(),revision,dirty}));}catch{$('saveStatus').textContent='Local storage full · export your game';return}if(!cloudReady)$('saveStatus').textContent='Saved locally';}
+function persist(){clearTimeout(saveTimer);if(accountDeleted)return;try{localStorage.setItem(KEY,JSON.stringify({...snapshotWorkspace(),revision,dirty}));}catch{$('saveStatus').textContent='Local storage full · export your game';return}if(cloudConflict)$('saveStatus').textContent='Sync conflict · open Account';else if(!cloudReady)$('saveStatus').textContent=account.guest?'Saved on this device':'Saved locally';}
 function save(){dirty=true;change++;clearTimeout(saveTimer);$('saveStatus').textContent='Saving…';saveTimer=setTimeout(persist,160);queueCloud()}
 function queueCloud(){clearTimeout(cloudTimer);if(cloudReady&&!cloudConflict)cloudTimer=setTimeout(syncCloud,2200)}
 async function syncCloud(){
@@ -43,8 +44,8 @@ async function syncCloud(){
 }
 async function initCloud(){try{let data=await cloudRequest();
  lastCloudText=data.workspace?JSON.stringify(data.workspace):null;
- if(data.workspace){if(dirty&&revision!==data.revision){cloudConflict=true;$('saveStatus').textContent='Sync conflict · resolve in Account'}else if(!dirty){applyWorkspace(data.workspace);revision=data.revision;renderProject();persist();$('saveStatus').textContent='Synced to cloud'}}
- else if(!dirty){revision=null;dirty=true}
+ if(data.workspace){if(dirty&&lastCloudText===JSON.stringify(snapshotWorkspace())){dirty=false;revision=data.revision;persist()}else if(dirty&&revision?.replace(/^\"|\"$/g,'')!==data.revision?.replace(/^\"|\"$/g,'')){cloudConflict=true;$('saveStatus').textContent='Sync conflict · resolve in Account'}else if(!dirty){const draft=$('prompt').value;applyWorkspace(data.workspace);revision=data.revision;renderProject();$('prompt').value=draft;buttons();persist();$('saveStatus').textContent='Synced to cloud'}}
+ else if(!dirty){revision=null;dirty=projects.some(p=>p.html||p.messages?.length)}
  cloudReady=true;if(!cloudConflict){if(dirty)queueCloud();else $('saveStatus').textContent='Synced to cloud'}
  }catch(e){$('saveStatus').textContent='Local copy · cloud unavailable'}
  updateLegacyButton()
@@ -52,22 +53,33 @@ async function initCloud(){try{let data=await cloudRequest();
 async function resolveCloud(){if(busy||syncing)return;try{const data=await cloudRequest();if(dirty&&data.revision!==revision){const take=confirm('A different cloud version exists. OK: load cloud version (your current local changes will be discarded). Cancel: keep your local version.');if(take){applyWorkspace(data.workspace);dirty=false;renderProject()}else if(!confirm('Replace the cloud workspace with this local copy? Other devices will get this version.'))return;}else if(!dirty&&data.workspace){applyWorkspace(data.workspace);renderProject()}
  revision=data.revision;lastCloudText=data.workspace?JSON.stringify(data.workspace):null;cloudReady=true;cloudConflict=false;cloudRetries=0;persist();if(dirty)await syncCloud();else $('saveStatus').textContent='Synced to cloud';$('accountStatus').textContent=cloudConflict?'A cloud conflict is still present. Keep your local copy and retry later.':'Cloud status refreshed.';updateLegacyButton()
  }catch(e){$('accountStatus').textContent=e.message}}
-function updateLegacyButton(){try{$('legacyImport').hidden=legacyImported||!JSON.parse(localStorage.getItem(LEGACY_KEY)||'null')?.projects?.some(p=>usable(p)&&(p.html||p.messages?.length))}catch{$('legacyImport').hidden=true}}
+function updateLegacyButton(){if(account.guest)return;try{$('legacyImport').hidden=legacyImported||!JSON.parse(localStorage.getItem(LEGACY_KEY)||'null')?.projects?.some(p=>usable(p)&&(p.html||p.messages?.length))}catch{$('legacyImport').hidden=true}}
 function importLegacy(){if(busy)return;try{const old=JSON.parse(localStorage.getItem(LEGACY_KEY)||'null')?.projects?.filter(p=>usable(p)&&(p.html||p.messages?.length))||[];if(!old.length)return;if(!confirm('Copy old projects from this browser into your signed-in account? The original local copy will remain.'))return;if(projects.length===1&&!current().html&&!current().messages.length)projects=[];const items=old.slice(0,12-projects.length).map(p=>({...p,id:uid()}));if(!items.length)return alert('Export and remove an existing project first.');projects.unshift(...items);currentId=items[0].id;legacyImported=true;renderProject();updateLegacyButton();save()}catch(e){alert(e.message)}}
-function setStudio(open){studioOpen=open;document.querySelector('.work').classList.toggle('chat-only',!open);$('studioToggle').setAttribute('aria-pressed',String(open))}
+function setStudio(open){open=!!open&&!!current()?.html;studioOpen=open;document.querySelector('.work').classList.toggle('chat-only',!open);$('studioToggle').setAttribute('aria-pressed',String(open))}
 function setView(v){setStudio(true);view=v;for(let id of ['preview','code','console'])$(id+'Tab').hidden=id!==v;document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('selected',b.dataset.view===v))}
 function append(role,text,label='',error=false){current().messages.push({role,text,label,error});current().messages=current().messages.slice(-36);renderMessages();save()}
-function renderMessages(){let p=current();$('messages').replaceChildren();$('welcome').hidden=p.messages.length>0;
- for(let [index,m] of p.messages.entries()){let el=document.createElement('div');el.className='message '+m.role+(m.error?' error':'');if(m.label){let small=document.createElement('small');small.textContent=m.label;el.append(small)}let span=document.createElement('span');span.textContent=m.text;el.append(span);
+function renderMessages(){let p=current();$('messages').replaceChildren();const empty=!p.messages.length&&!p.html;
+ document.querySelector('.conversation').classList.toggle('empty-chat',empty);
+ $('welcome').hidden=!empty;
+ $('inspire').hidden=!empty||['chat','ai'].includes($('mode').value);
+ for(let [index,m] of p.messages.entries()){let el=document.createElement('div');el.className='message '+m.role+(m.error?' error':'');if(m.label){let small=document.createElement('small');small.textContent=m.label;el.append(small)}let span=document.createElement('span');span.dir='auto';
+ if(m.role==='assistant'&&m.text.includes('```')){
+  for(let [n,chunk] of m.text.split('```').entries()){
+   if(n%2===0)span.append(document.createTextNode(chunk));
+   else{let pre=document.createElement('pre');pre.dir='ltr';pre.textContent=chunk.replace(/^[a-z0-9_+#.-]*\n/i,'');span.append(pre)}
+  }
+ }else span.textContent=m.text;el.append(span);
  let actions=document.createElement('div');actions.className='message-actions';
  const button=(label,fn)=>{let b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=fn;actions.append(b)};
  button('Copy',()=>copyText(m.text));
  if(m.role==='user')button('Edit prompt',()=>{$('prompt').value=m.text;$('prompt').focus();buttons()});
- if(m.role==='assistant'&&index===p.messages.length-1){button('Retry',()=>{const previous=p.messages.slice(0,index).reverse().find(x=>x.role==='user');if(previous&&!busy){$('prompt').value=previous.text;buttons();$('prompt').focus()}});if(p.html)button('Open program',()=>setView('preview'))}
+ if(m.role==='assistant'&&index===p.messages.length-1){button('Edit & retry',()=>{const previous=p.messages.slice(0,index).reverse().find(x=>x.role==='user');if(previous&&!busy){$('prompt').value=previous.text;buttons();$('prompt').focus()}});if(p.html)button('Open program',()=>setView('preview'));if(m.label==='INSTANT GAME'&&!p.html)button('Try AI coding',()=>{let q=p.messages.slice(0,index).reverse().find(v=>v.role==='user');if(!q||busy)return;$('mode').value='ai';$('prompt').value=q.text;syncEngine();$('prompt').focus();if(!activeModel&&!loading)settings()})}
  el.append(actions);$('messages').append(el)}requestAnimationFrame(()=>{$('chatScroll').scrollTop=$('chatScroll').scrollHeight})}
-function renderProjects(){let el=$('projectList'),query=$('projectSearch').value.trim().toLowerCase();el.replaceChildren();for(let p of projects){if(query&&!p.name.toLowerCase().includes(query))continue;let b=document.createElement('button');b.className='project-item'+(p.id===currentId?' current':'');b.disabled=busy;let icon=document.createElement('i');icon.textContent='▧';let name=document.createElement('span');name.textContent=p.name;b.append(icon,name);b.onclick=()=>switchProject(p.id);el.append(b)}}
+function renderProjects(){let el=$('projectList'),query=$('projectSearch').value.trim().toLowerCase();el.replaceChildren();for(let p of projects){if(query&&!p.name.toLowerCase().includes(query))continue;let b=document.createElement('button');b.className='project-item'+(p.id===currentId?' current':'');b.disabled=busy;let icon=svgIcon(p.spec?'Gamepad2':p.html?'FileCode2':p.messages?.length?'MessageSquare':'Folder');let name=document.createElement('span');name.textContent=p.name;b.append(icon,name);b.onclick=()=>switchProject(p.id);el.append(b)}
+ if(!el.children.length){let msg=document.createElement('div');msg.className='no-results';msg.textContent='No matching projects';el.append(msg)}}
 function switchProject(id){if(busy)return;persist();currentId=id;errors=[];clearAttachment();renderProject();$('sidebar').classList.remove('open');save()}
-function newProject(){if(busy)return;persist();if(projects.length>=12){alert('You have 12 projects. Export and remove an old project before creating another.');return}let p=blank();projects.unshift(p);currentId=p.id;clearAttachment();$('projectSearch').value='';renderProject();save();$('prompt').focus();$('sidebar').classList.remove('open')}
+function newProject(){if(busy)return;
+ document.querySelector('.suggestions').classList.remove('expanded');$('allGames').setAttribute('aria-expanded','false');$('allGames').replaceChildren(document.createTextNode('View all'),svgIcon('ChevronRight'));$('sidebar').classList.remove('open');if(!current().html&&!current().messages.length&&current().name==='Untitled project'){$('prompt').value='';clearAttachment();buttons();$('prompt').focus();return}persist();if(projects.length>=12){alert('You have 12 projects. Export and remove an old project before creating another.');return}let p=blank();projects.unshift(p);currentId=p.id;clearAttachment();$('projectSearch').value='';renderProject();save();$('prompt').focus();$('sidebar').classList.remove('open')}
 function snapshot(){let p=current();if(p.html){p.versions.push({html:p.html,spec:p.spec,name:p.name});p.versions=p.versions.slice(-3)}}
 function replaceGame(html,spec,name){if(typeof html!=='string'||html.length>MAX)throw Error('Game exceeds the maximum source size.');snapshot();let p=current();p.html=html;p.spec=spec||null;p.name=name||'Custom game';p.updated=Date.now();$('source').value=html;renderProjects();$('projectTitle').textContent=p.name;run();setView('preview');save();buttons()}
 function renderProject(){let p=current();if(!Array.isArray(p.messages))p.messages=[];if(!Array.isArray(p.versions))p.versions=[];$('projectTitle').textContent=p.name;$('source').value=p.html;renderProjects();renderMessages();if(p.html){run();setView('preview')}else{stopPreview();setStudio(false)}buttons();refineUI();$('prompt').value='';$('prompt').focus()}
@@ -80,7 +92,12 @@ function run(){if(!current().html)return;token=uid();errors=[];const p=current()
  else{frame.setAttribute('sandbox','allow-scripts');frame.srcdoc=buildPreview(p.html,token);$('openGame').hidden=true;$('previewStatus').textContent='Browser sandbox'}
  $('preview').replaceWith(frame);$('empty').hidden=true;updateConsole()}
 window.addEventListener('message',e=>{if(e.source!==$('preview').contentWindow||e.data?.rfPreview!==token||typeof e.data.error!=='string')return;if(errors.length<25&&!errors.includes(e.data.error)){errors.push(e.data.error);updateConsole()}});
-function buttons(){let has=!!current().html,ai=$('mode').value!=='instant';for(let id of ['exportBtn','publishBtn','play','fullscreen','copyCode','copyView'])$(id).disabled=!has;
+function buttons(){let has=!!current().html,ai=$('mode').value!=='instant';
+ for(const id of ['exportBtn','publishBtn','studioToggle'])$(id).hidden=!has;
+ $('prompt').style.height='auto';$('prompt').style.height=Math.min(170,$('prompt').scrollHeight+3)+'px';
+ $('send').setAttribute('aria-label',$('mode').value==='chat'?'Send':'Build');
+ for(const el of document.querySelectorAll('.sample'))el.disabled=busy;
+ for(let id of ['exportBtn','publishBtn','play','fullscreen','copyCode','copyView'])$(id).disabled=!has;
  $('undo').disabled=!current().versions.length||busy;$('repair').disabled=!errors.length||!activeModel||busy;$('send').disabled=busy||!$('prompt').value.trim();$('newProject').disabled=busy;$('deleteProject').disabled=busy;$('importBtn').disabled=busy;$('renameBtn').disabled=busy;$('clearThread').disabled=busy;$('mode').disabled=busy;$('source').readOnly=busy;$('fileStatus').textContent=has?'index.html · '+(new Blob([current().html]).size/1024).toFixed(1)+' KB':'No program yet';$('send').title=ai&&!activeModel?'Set up AI or switch to Instant':'Send prompt'}
 function showProgress(message){$('buildProgress').hidden=false;$('progressText').textContent=message}
 function hideProgress(){$('buildProgress').hidden=true;$('streamBox').hidden=true;$('streamText').textContent=''}
@@ -111,25 +128,39 @@ function startBackground(job){
  bgTimer=setInterval(()=>{if(!bgJob)return;if(Date.now()-bgJob.started>bgJob.budget*1000&&!bgJob.cancelling)cancelBackground('AI refinement reached its '+bgJob.budget+'-second background budget. Your complete instant game is still playable.');refineUI()},1000);
  return true
 }
-function syncEngine(){let mode=$('mode').value,ai=mode!=='instant',label=activeModel?(activeModel.id==='tiny'?'Qwen Coder 0.5B':'Qwen Coder 1.5B'):'AI not ready';$('sideEngine').textContent=loading?'AI setup running':ai?label:'Instant builder';$('engineSub').textContent=loading?'You can keep building':ai?(activeModel?activeModel.device.toUpperCase()+' · on this device':'Choose or load a model'):'Ready · no download';$('chatMode').textContent=ai?(activeModel?label+(mode==='chat'?' · chat':' · local inference'):loading?'AI initializing · use Instant while waiting':'AI not loaded'):'Instant builder · no AI';$('topEngine').textContent=loading?'Initializing AI':activeModel?label:'Set up AI';$('modelButton').setAttribute('aria-label',$('topEngine').textContent);$('topLed').style.background=activeModel?'#69d0a7':'#f6b971';$('footnote').textContent=mode==='chat'?'Ask ordinary questions, get explanations or coding help. Local model needed.':mode==='game'?'Play immediately; AI proposes refinements in the background.':ai?'Custom HTML, CSS and JavaScript. Longer code can take minutes.':'Unlimited instant game programming. No model or download required.';$('prompt').placeholder=mode==='chat'?'Ask anything…':'Describe your game, app, website or change…';buttons()}
+function syncEngine(){
+ const m=$('mode').value;
+ const label=activeModel?(modelFile?'Local GGUF':activeModel.id==='tiny'?'Qwen 0.5B':'Qwen 1.5B'):loading?'Loading AI':'Set up AI';
+ $('topEngine').textContent=label;$('modelButton').setAttribute('aria-label',label);
+ $('topLed').style.background=activeModel?'#16a079':loading?'#e5932d':'#9eaba5';
+ const options={instant:['Gamepad2','What do you want to build?','Describe your game…',''],game:['Sparkles','What game should we make?','Describe a game and its goals…','Play immediately. Local AI can suggest a map or difficulty.'],ai:['CodeXml','What should I code?','Describe a game, app or website…','The model writes a single HTML file. Longer programs can take several minutes.'],chat:['MessageSquare','What’s on your mind?','Ask a question…','']};
+ const [icon,title,placeholder,hint]=options[m];
+ $('modeName').textContent=$('mode').selectedOptions[0].textContent;
+ document.querySelector('.mode-icon').replaceChildren(svgIcon(icon));
+ $('welcomeTitle').textContent=title;$('prompt').placeholder=placeholder;
+ $('footnote').textContent=hint;
+ $('inspire').hidden=$('welcome').hidden||['chat','ai'].includes(m);
+ buttons()
+}
 async function storageInfo(){try{let {quota,usage}=await navigator.storage.estimate();$('modelStorage').textContent='Browser storage estimate: '+(usage/1e9).toFixed(2)+' GB used · '+(Math.max(0,quota-usage)/1e9).toFixed(2)+' GB available.'}catch{$('modelStorage').textContent='Browser storage estimate unavailable.'}}
 function settings(){if(!$('settings').open)$('settings').showModal();storageInfo()}
 let clearingModels=false;
 async function clearDownloads(){if(busy||loading||clearingModels||bgJob)return;if(!confirm('Remove cached AI model downloads on this device? Saved games, conversations and your account will remain. You can download models again.'))return;clearingModels=true;terminate('Clearing only AI downloads…');modelUI();try{await clearModelDownloads();modelStatus('AI downloads cleared. Download one model when ready.')}catch(e){modelStatus('Could not remove all downloads: '+(e.message||e))}finally{clearingModels=false;modelUI();storageInfo()}}
 
-function modelUI(){let isBusy=loading||busy||clearingModels||!!bgJob;$('clearModels').disabled=isBusy;$('loadModel').disabled=isBusy;$('unloadModel').disabled=!worker||busy&&operation?.mode!=='instant';$('device').disabled=isBusy;document.querySelectorAll('[name="model"]').forEach(x=>x.disabled=isBusy);$('loadModel').textContent=loading?'Initializing…':activeModel?'Switch / reload model':'Download & activate';$('modelMeter').hidden=!loading;$('modelBanner').hidden=!loading}
-function modelStatus(message){loadMessage=message;$('modelStatus').textContent=message;$('modelBannerText').textContent=message}
+function modelUI(){let isBusy=loading||busy||clearingModels||!!bgJob;$('clearModels').disabled=isBusy;$('loadModel').disabled=isBusy;$('unloadModel').disabled=!worker||busy&&operation?.mode!=='instant';$('device').disabled=isBusy;document.querySelectorAll('[name="model"]').forEach(x=>x.disabled=isBusy);$('loadModel').textContent=loading?'Initializing…':!$('fileModel').hidden?'Load local model':activeModel?'Switch / reload model':'Download & activate';$('modelMeter').hidden=!loading;$('modelBanner').hidden=!loading}
+function modelStatus(message){loadMessage=message;$('modelStatus').textContent=message;$('modelBannerText').textContent=message+(loading&&queued?' · Your message is queued.':'')}
 function stopModelTimer(){clearInterval(modelTimer);modelTimer=null}
 function stopGenerationTimer(){clearInterval(generationTimer);generationTimer=null}
-function finishBuild(){stopGenerationTimer();busy=false;operation=null;hideProgress();modelUI();buttons();renderProjects()}
-function terminate(reason='AI unloaded.'){epoch++;finishBackground();waitingRefinement=null;refineUI();worker?.terminate();worker=null;activeModel=null;loading=false;stopModelTimer();if(busy&&operation?.mode!=='instant')finishBuild();if($('mode').value!=='instant')$('mode').value='instant';modelStatus(reason);modelUI();syncEngine();renderProjects()}
-function beginModel(id,choice){epoch++;worker?.terminate();worker=null;activeModel=null;loading=true;loadId=id;loadChoice=choice;loadDevice=null;loadStage='library';modelStart=lastModelEvent=Date.now();$('modelMeterBar').style.width='12%';$('modelBannerTitle').textContent='Preparing AI';modelStatus('Starting inference runtime…');createWorker();modelUI();syncEngine();renderProjects();worker.postMessage({type:'load',id,device:choice});
- stopModelTimer();modelTimer=setInterval(()=>{if(!loading)return;let now=Date.now(),seconds=Math.floor((now-modelStart)/1000);$('modelBannerTitle').textContent='AI setup · '+seconds+'s';$('modelStatus').textContent=loadMessage+' ('+seconds+'s)';if(now-lastModelEvent>(loadDevice==='webgpu'?600000:1800000)){if(loadChoice==='auto'&&loadDevice!=='wasm'){beginModel(loadId,'wasm');modelStatus('GPU did not become ready · retrying with CPU…')}else{terminate('AI setup stopped after a long period without progress. Try 0.5B CPU, keep this tab open, or use Instant.');settings()}}},1000)
+function finishBuild(){clearTimeout(cancelBuildTimer);stopGenerationTimer();busy=false;operation=null;hideProgress();modelUI();buttons();renderProjects()}
+function terminate(reason='AI unloaded.'){queued=null;modelFile=null;epoch++;finishBackground();waitingRefinement=null;refineUI();worker?.terminate();worker=null;activeModel=null;loading=false;stopModelTimer();if(busy&&operation?.mode!=='instant')finishBuild();if($('mode').value!=='instant')$('mode').value='instant';modelStatus(reason);modelUI();syncEngine();renderProjects()}
+function beginModel(id,choice,file=null){modelFile=file;epoch++;worker?.terminate();worker=null;activeModel=null;loading=true;loadId=id;loadChoice=choice;loadDevice=null;loadStage='library';modelStart=lastModelEvent=Date.now();$('modelMeterBar').style.width='12%';$('modelBannerTitle').textContent='Preparing AI';modelStatus('Starting inference runtime…');createWorker();modelUI();syncEngine();renderProjects();worker.postMessage({type:'load',id,device:choice,file:modelFile});
+ stopModelTimer();modelTimer=setInterval(()=>{if(!loading)return;let now=Date.now(),seconds=Math.floor((now-modelStart)/1000);$('modelBannerTitle').textContent='AI setup · '+seconds+'s';$('modelStatus').textContent=loadMessage+' ('+seconds+'s)';if(now-lastModelEvent>(loadDevice==='webgpu'?600000:1800000)){if(loadChoice==='auto'&&loadDevice!=='wasm'){beginModel(loadId,'wasm',modelFile);modelStatus('GPU did not become ready · retrying with CPU…')}else{terminate('AI setup stopped after a long period without progress. Try 0.5B CPU, keep this tab open, or use Instant.');settings()}}},1000)
 }
-function createWorker(){const workerEpoch=++epoch;worker=loadId==='balanced'?new GGUFEngine():new Worker('./model-worker.js?v=11',{type:'module'});worker.onmessage=async({data})=>{if(workerEpoch!==epoch)return;switch(data.type){
+function createWorker(){const workerEpoch=++epoch;worker=loadId==='balanced'?new GGUFEngine():new Worker('./model-worker.js?v=13',{type:'module'});worker.onmessage=async({data})=>{if(workerEpoch!==epoch)return;switch(data.type){
  case'progress':lastModelEvent=Date.now();loadDevice=data.device||loadDevice;loadStage=data.stage||loadStage;modelStatus(data.message);$('modelMeterBar').style.width=(data.stage==='warmup'?94:data.stage==='initialize'?84:data.stage==='fallback'?25:data.stage==='download'?Math.max(15,Math.floor((data.percent||0)*.65)) :12)+'%';break;
- case'ready':activeModel={id:data.id,device:data.device,dtype:data.dtype};loading=false;stopModelTimer();modelStatus('Ready · real inference check passed · '+data.device.toUpperCase()+' · '+data.dtype+(data.threads?' · '+data.threads+' CPU threads':''));modelUI();syncEngine();renderProjects();if($('settings').open)$('settings').close();if(waitingRefinement){let job=waitingRefinement;waitingRefinement=null;if(!startBackground(job))refineUI()}break;
- case'generating':if(bgJob){refineUI();break}if(busy&&operation?.mode!=='instant'){lastGenerationEvent=Date.now();showProgress((data.chars?'Writing · '+data.chars+' characters':'Starting inference')+' · '+Math.floor((Date.now()-progressStart)/1000)+'s');if(data.text){$('streamBox').hidden=false;$('streamText').textContent=data.text;$('streamBox').scrollTop=$('streamBox').scrollHeight}}break;
+ case'ready':activeModel={id:data.id,device:data.device,dtype:data.dtype};loading=false;stopModelTimer();modelStatus('Ready · real inference check passed · '+data.device.toUpperCase()+' · '+data.dtype+(data.threads?' · '+data.threads+' CPU threads':''));modelUI();syncEngine();renderProjects();if($('settings').open)$('settings').close();if(queued){const q=queued;queued=null;if(q.id===currentId&&q.mode===$('mode').value&&q.text===$('prompt').value&&q.attachment===attachment&&!busy){await build(q.text);break}}
+ if(waitingRefinement){let job=waitingRefinement;waitingRefinement=null;if(!startBackground(job))refineUI()}break;
+ case'generating':if(bgJob){refineUI();break}if(busy&&operation?.mode!=='instant'){lastGenerationEvent=Date.now();showProgress((data.chars?'Writing · '+data.chars+' characters':data.progress?.total?'Reading prompt · '+Math.min(100,Math.round(100*(data.progress.processed||0)/data.progress.total))+'%':'Starting inference')+' · '+Math.floor((Date.now()-progressStart)/1000)+'s');if(data.text){$('streamBox').hidden=false;$('streamText').textContent=data.text;$('streamBox').scrollTop=$('streamBox').scrollHeight}}break;
  case'result':if(bgJob){
   const job=bgJob;try{if(!job.cancelling){
    const target=projects.find(p=>p.id===job.projectId);
@@ -140,18 +171,37 @@ function createWorker(){const workerEpoch=++epoch;worker=loadId==='balanced'?new
     else{pendingRefinement={projectId:job.projectId,baseHtml:job.baseHtml,spec:plan.spec};noteToProject(job.projectId,'AI refinement is ready: '+plan.spec.title+' · '+labels[plan.spec.genre]+' · '+plan.spec.theme+' · '+plan.spec.difficulty+'. Click Apply AI refinement above the composer when ready.','AI GAME BUILDER')}
    }
   }}catch(e){noteToProject(job.projectId,'AI refinement was not usable. Your game remains playable. '+e.message,'AI GAME BUILDER')}finally{finishBackground()}break;
- }if(busy&&operation&&operation.mode!=='instant'){try{if(operation.mode==='game'){const op=operation,plan=resolveGamePlan(data.text,op.brief,op.previous),spec=plan.spec;let [shell,runtime]=await starterAssets();if(operation!==op)return;replaceGame(compileStarter(shell,runtime,spec),spec,spec.title);append('assistant','Built '+spec.title+'. '+labels[spec.genre]+' · '+spec.levels+' stages · '+spec.difficulty+' difficulty. '+(plan.source==='instant'?'The model returned an unusable plan, so the Instant engine built your request instead.':plan.source==='assisted'?'AI-assisted plan: RappForge corrected invalid fields and honored your explicit instructions. The tested engine supplies gameplay and graphics.':'Your AI designed the game; RappForge’s tested engine provides the gameplay, graphics and controls.')+' Press Start game in the preview.',plan.source==='instant'?'INSTANT FALLBACK':'AI GAME BUILDER')}else if(operation.mode==='chat'){append('assistant',data.text,'AI CHAT · LOCAL')}else{let html=extractHTML(data.text),name=titleFrom(html);replaceGame(html,null,name);append('assistant','I generated '+name+'. Open the program in the Studio, edit the source, download it or publish it. Generated code can contain mistakes.','AI CODER · LOCAL')}}catch(e){append('assistant',e.message+' Your previous program is unchanged. Try a shorter brief, or use Instant builder.','AI CODER',true)}finally{finishBuild()}}break;
+ }if(busy&&operation&&operation.mode!=='instant'){try{if(operation.mode==='game'){const op=operation,plan=resolveGamePlan(data.text,op.brief,op.previous),spec=plan.spec;let [shell,runtime]=await starterAssets();if(operation!==op)return;replaceGame(compileStarter(shell,runtime,spec),spec,spec.title);append('assistant','Built '+spec.title+'. '+labels[spec.genre]+' · '+spec.levels+' stages · '+spec.difficulty+' difficulty. '+(plan.source==='instant'?'The model returned an unusable plan, so the Instant engine built your request instead.':plan.source==='assisted'?'AI-assisted plan: RappForge corrected invalid fields and honored your explicit instructions. The tested engine supplies gameplay and graphics.':'Your AI designed the game; RappForge’s tested engine provides the gameplay, graphics and controls.')+' Press Start game in the preview.',plan.source==='instant'?'INSTANT FALLBACK':'AI GAME BUILDER')}else if(operation.mode==='chat'){append('assistant',data.text,'AI CHAT · LOCAL')}else{let html=extractHTML(data.text),name=titleFrom(html);
+ const checks=reviewProgram(html,operation.brief);
+ replaceGame(html,null,name);append('assistant',name+' is open in the preview.'+(checks.length?'\n\nCheck '+checks.join(' and ')+'. I couldn’t confirm these in the generated code.':' You can edit the code or ask for a change.'),'AI CODER · LOCAL')}}catch(e){append('assistant',e.message+' Your previous program is unchanged.'+(operation?.mode==='ai'&&data.text?'\n\nUnfinished code\n```html\n'+data.text.slice(0,14000)+'\n```':''),'AI CODER',true)}finally{finishBuild()}}break;
  case'cancelled':if(bgJob)finishBackground();else if(busy){append('assistant','Generation stopped. Your project is unchanged.','RAPPFORGE');finishBuild()}break;
- case'error':if(bgJob){noteToProject(bgJob.projectId,'Background AI stopped: '+data.message+'. Your playable game is kept.','AI GAME BUILDER');finishBackground();break}if(loading){if(loadChoice==='auto'&&loadDevice!=='wasm'){beginModel(loadId,'wasm');modelStatus('GPU initialization failed · trying CPU…')}else{terminate('AI could not initialize: '+data.message+(/space|quota|storage/i.test(data.message)?' · Use Clear AI downloads, then retry with one model.':' · Try 0.5B CPU or Instant builder.'));settings()}}else if(busy&&operation?.mode!=='instant'){append('assistant','Generation failed: '+data.message+' Your saved program is unchanged.','AI CODER',true);finishBuild()}break;
+ case'error':if(bgJob){noteToProject(bgJob.projectId,'Background AI stopped: '+data.message+'. Your playable game is kept.','AI GAME BUILDER');finishBackground();break}if(loading){if(loadChoice==='auto'&&loadDevice!=='wasm'){beginModel(loadId,'wasm',modelFile);modelStatus('GPU initialization failed · trying CPU…')}else{terminate('AI could not initialize: '+data.message+(/space|quota|storage/i.test(data.message)?' · Use Clear AI downloads, then retry with one model.':' · Try 0.5B CPU or Instant builder.'));settings()}}else if(busy&&operation?.mode!=='instant'){append('assistant','Generation failed: '+data.message+' Your saved program is unchanged.','AI CODER',true);finishBuild()}break;
  }};worker.onerror=e=>{if(workerEpoch!==epoch)return;let wasBusy=busy&&operation?.mode!=='instant';terminate('AI runtime could not start. '+String(e.message||'')+' Try CPU fallback.');if(wasBusy)append('assistant','The model worker stopped. Your program is unchanged.','AI CODER',true)}}
-function loadModel(){if(loading||busy||clearingModels||bgJob)return;let id=document.querySelector('[name="model"]:checked')?.value||'tiny',device=$('device').value;if(!confirm('Download or reuse the selected model? It may use up to '+(id==='tiny'?'0.9 GB':'0.75 GB')+' plus runtime/cache space. No paid inference API.'))return;try{beginModel(id,device)}catch(e){terminate('Could not start the model: '+e.message)}}
+function loadModel(){
+ if(loading||busy||clearingModels||bgJob)return;
+ let id=document.querySelector('[name="model"]:checked')?.value||'tiny',device=$('device').value;
+ const file=id==='file'?$('ggufFile').files?.[0]:null;
+ if(id==='file'&&!file){modelStatus('Choose your local GGUF file first.');return}
+ if(id==='file')id='balanced';
+ try{beginModel(id,device,file);$('settings').close()}catch(e){terminate('Could not start the model: '+e.message);settings()}
+}
+for(const r of document.querySelectorAll('[name=model]'))r.onchange=()=>{
+ const isFile=r.value==='file'&&r.checked;$('fileModel').hidden=!isFile;
+ $('loadModel').textContent=isFile?'Load local model':'Download & activate'
+};
+$('settings').addEventListener('close',()=>{if(!loading&&!activeModel){queued=null;waitingRefinement=null;refineUI()}});
 async function starterAssets(){if(!starterPromise)starterPromise=Promise.all(['./starter-shell.txt','./starter-runtime.js?v=9'].map(url=>fetch(url).then(r=>{if(!r.ok)throw Error('Starter engine could not load.');return r.text()}))).catch(e=>{starterPromise=null;throw e});return starterPromise}
 async function build(text){
  if(busy||!text.trim())return;
  const mode=$('mode').value,engineMode=mode==='instant'||mode==='game';
- if(!engineMode&&!activeModel){settings();return}
+ if(!engineMode&&!activeModel){
+  queued={text,id:currentId,mode,attachment};
+  if(!loading)settings();else $('modelBannerText').textContent='Your request will run when the model is ready.';
+  return
+ }
  if(!engineMode&&bgJob){alert('AI is refining another game. Stop that refinement or wait; Instant game is always available.');return}
  let p=current();
+ if(!engineMode&&!p.html&&p.name==='Untitled project'){p.name=text.trim().split('\n')[0].slice(0,48);$('projectTitle').textContent=p.name}
  if(engineMode&&p.html&&!p.spec&&!confirm('Game builder creates an engine-based game and will replace custom source. Continue?'))return;
  let attached=attachment,expanded=text+(attached?'\n\nAttached file '+attached.name+':\n'+attached.text:'');
  const previous=p.spec,brief=expanded.slice(0,12000);
@@ -165,16 +215,17 @@ async function build(text){
     let [shell,runtime]=await starterAssets();if(operation?.id!==p.id)return;
     let spec=result.spec;
     replaceGame(compileStarter(shell,runtime,spec),spec,spec.title);
-    append('assistant','Built '+spec.title+' · '+labels[spec.genre]+' · '+spec.levels+' stages. Play now, edit the code, download or publish. '+(mode==='game'?'The game is ready before AI refinement.':'This uses the original instant game compiler, without neural inference.'),'INSTANT GAME');
+    append('assistant',spec.title+' is ready to play. '+labels[spec.genre]+' · '+spec.levels+(spec.levels===1?' stage':' stages')+' · '+spec.difficulty+' difficulty.','INSTANT GAME');
     if(mode==='game')job={projectId:p.id,baseHtml:p.html,base:spec,brief,previous};
-   }else if(mode==='game'&&activeModel&&!bgJob){job={projectId:p.id,baseHtml:p.html,base:null,brief,previous};append('assistant','This request needs AI to choose a supported game genre. Existing program is preserved while the local AI works.','RAPPFORGE')}
-   else append('assistant',result.clarification||'Choose a supported game genre. Try Custom code for arbitrary games or apps.','INSTANT GAME');
+   }else if(mode==='game'&&!previous&&activeModel&&!bgJob){job={projectId:p.id,baseHtml:p.html,base:null,brief,previous};append('assistant','This request needs AI to choose a supported game genre. Existing program is preserved while the local AI works.','RAPPFORGE')}
+   else append('assistant',result.clarification||'Try a supported game genre or choose AI coding.','INSTANT GAME');
   }catch(e){append('assistant',e.message,'INSTANT GAME',true)}
   finally{finishBuild()}
   if(job){
    if(activeModel&&!bgJob){if(!startBackground(job))noteToProject(p.id,'Instant game is ready. AI refinement is not available right now.')}
    else if(loading){waitingRefinement=job;refineUI()}
-   else noteToProject(p.id,bgJob?'Another AI refinement is running. This game is already playable without waiting.':'Activate a local model to add an AI refinement. The instant game remains playable.');
+   else if(bgJob)noteToProject(p.id,'Another AI refinement is running. This game is playable now.');
+   else{waitingRefinement=job;refineUI();settings()}
   }
   return
  }
@@ -187,24 +238,29 @@ async function build(text){
    messages=[{role:'system',content:'You are a helpful general assistant. Answer everyday questions clearly and briefly. Be honest about uncertainty. You cannot browse or execute programs.'},...history.slice(-4),{role:'user',content:brief.slice(0,1600)}];maxTokens=/\b(reply|answer|respond) (?:with )?(?:only|just)\b/i.test(brief)?12:detailed?384:160;
   }else{
    let ctx=p.spec?null:p.html,request=brief;
-   if(p.spec&&p.html)request+='\nExisting game: '+JSON.stringify(p.spec);
+   if(p.spec&&p.html)request+='\nUse this game specification as the starting point for a standalone program: '+JSON.stringify(p.spec);
    if(activeModel.id==='balanced'&&ctx&&ctx.length>5000)throw Error('This source is too large for the compact model context. Use guided game edits or a smaller program.');
-   messages=makePrompt(request,ctx,errors);maxTokens=activeModel.id==='balanced'?1150:2048;
+   messages=makePrompt(request,ctx,errors);maxTokens=activeModel.id==='balanced'?Math.max(640,Math.min(2400,3400-Math.ceil(messages.reduce((n,m)=>n+m.content.length,0)/2.6))):2048;
   }
-  countUsage();worker.postMessage({type:'generate',messages,maxTokens});
-  generationTimer=setInterval(()=>{if(!busy)return;let elapsed=Math.floor((Date.now()-progressStart)/1000);if(Date.now()-lastGenerationEvent>120000){terminate('Generation stalled. Try a smaller request or CPU/GPU fallback.');append('assistant','Local inference stopped responding. Your program is unchanged.','RAPPFORGE',true)}else if($('streamBox').hidden)showProgress('Running local inference · '+elapsed+'s · Cancel anytime')},1000);return
+  countUsage();worker.postMessage({type:'generate',messages,maxTokens,code:mode==='ai'});
+  generationTimer=setInterval(()=>{if(!busy)return;let elapsed=Math.floor((Date.now()-progressStart)/1000);if(Date.now()-lastGenerationEvent>(activeModel?.id==='balanced'?185000:120000)){terminate('Generation stalled. Try a smaller request or CPU/GPU fallback.');append('assistant','Local inference stopped responding. Your program is unchanged.','RAPPFORGE',true)}else if($('streamBox').hidden&&Date.now()-lastGenerationEvent>1100)showProgress('Running local inference · '+elapsed+'s · Cancel anytime')},1000);return
  }catch(e){append('assistant',e.message,'AI CODER',true);finishBuild()}
 }
 $('composer').onsubmit=e=>{e.preventDefault();build($('prompt').value)};
-$('prompt').oninput=buttons;$('prompt').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();build($('prompt').value)}};
+$('prompt').oninput=()=>{queued=null;buttons()};$('prompt').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();build($('prompt').value)}};
 document.querySelectorAll('[data-prompt]').forEach(b=>b.onclick=()=>{if(busy)return;$('mode').value=activeModel?'game':'instant';syncEngine();$('prompt').value=b.dataset.prompt;build(b.dataset.prompt)});
 document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>setView(b.dataset.view));
-$('settingsBtn').onclick=$('modelButton').onclick=settings;$('closeSettings').onclick=()=>$('settings').close();$('loadModel').onclick=loadModel;$('clearModels').onclick=clearDownloads;$('unloadModel').onclick=$('modelBannerCancel').onclick=()=>terminate('AI setup stopped. Cached files may remain. Instant is ready.');$('cancelBtn').onclick=()=>{if(busy&&['chat','ai'].includes(operation?.mode)){worker?.postMessage({type:'cancel'});showProgress('Stopping generation…')}else if(busy)finishBuild()};
-$('mode').onchange=()=>{syncEngine();if(['ai','chat'].includes($('mode').value)&&!activeModel&&!loading)settings()};
+$('settingsBtn').onclick=$('modelButton').onclick=settings;$('closeSettings').onclick=()=>$('settings').close();$('loadModel').onclick=loadModel;$('clearModels').onclick=clearDownloads;$('unloadModel').onclick=$('modelBannerCancel').onclick=()=>terminate('AI setup stopped. Cached files may remain. Instant is ready.');$('cancelBtn').onclick=()=>{if(busy&&['chat','ai'].includes(operation?.mode)){worker?.postMessage({type:'cancel'});showProgress('Stopping generation…');cancelBuildTimer=setTimeout(()=>{if(busy)terminate('Generation stopped. Reload the model to resume AI.')},6000)}else if(busy)finishBuild()};
+$('mode').onchange=()=>{queued=null;syncEngine();$('prompt').focus();if(['ai','chat'].includes($('mode').value)&&!activeModel&&!loading)settings()};
+$('allGames').onclick=()=>{const b=$('allGames'),expanded=document.querySelector('.suggestions').classList.toggle('expanded');b.setAttribute('aria-expanded',String(expanded));b.replaceChildren(document.createTextNode(expanded?'Show less':'View all'),svgIcon(expanded?'ChevronLeft':'ChevronRight'))};
+$('dismissStudio').onclick=()=>setStudio(false);
+$('collapseSide').onclick=()=>{if(window.innerWidth<=900)$('sidebar').classList.remove('open');else $('appShell').classList.add('collapsed')};
+$('navScrim').onclick=()=>$('sidebar').classList.remove('open');
+document.addEventListener('click',e=>{if(!e.target.closest('#projectMenu')||e.target.closest('#projectMenu button'))$('projectMenu').open=false});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){$('projectMenu').open=false;$('sidebar').classList.remove('open')}});
 $('stopRefinement').onclick=()=>cancelBackground();
 $('applyRefinement').onclick=async()=>{let r=pendingRefinement,p=current();if(!availableRefinement(r,p))return;try{let [shell,runtime]=await starterAssets();if(!availableRefinement(r,current()))return;replaceGame(compileStarter(shell,runtime,r.spec),r.spec,r.spec.title);pendingRefinement=null;append('assistant','Applied AI refinement. Your previous game version can be restored with Undo.','AI GAME BUILDER');refineUI()}catch(e){alert(e.message)}};
-$('projectList').oncontextmenu=e=>{e.preventDefault();let b=e.target.closest('button.project-item');if(!b||busy)return;let p=projects.find(p=>p.name===b.querySelector('span')?.textContent);if(p&&confirm('Delete project "'+p.name+'"? Export it first if you want to keep it.')){projects=projects.filter(x=>x.id!==p.id);if(!projects.length)projects.push(blank());if(!current())currentId=projects[0].id;renderProject();save()}};
-$('newProject').onclick=newProject;$('workspaceNav').onclick=()=>{$('sidebar').classList.remove('open');$('prompt').focus()};$('mobileNav').onclick=()=>$('sidebar').classList.toggle('open');
+$('newProject').onclick=newProject;$('mobileNav').onclick=()=>{if(window.innerWidth<=900)$('sidebar').classList.toggle('open');else $('appShell').classList.remove('collapsed')};
 $('clearThread').onclick=()=>{if(!busy&&confirm('Clear this conversation? The game and versions will be preserved.')){current().messages=[];renderMessages();save()}};
 $('play').onclick=()=>{run();setView('preview')};$('fullscreen').onclick=()=>{$('previewTab').requestFullscreen?.().catch(()=>{})};
 $('source').oninput=()=>{if($('source').value.length>MAX){$('source').value=current().html;return}let p=current();if(!p.editing){snapshot();p.editing=true;setTimeout(()=>{p.editing=false},1500)}p.html=$('source').value;p.spec=null;save();buttons()};
@@ -217,7 +273,9 @@ $('exportBtn').onclick=()=>$('downloadDialog').showModal();$('closeDownload').on
 $('downloadHTML').onclick=()=>{download(new Blob([current().html],{type:'text/html;charset=utf-8'}),slug(current().name)+'.html');$('downloadDialog').close()};
 $('downloadZip').onclick=()=>{download(makeZip({'index.html':current().html,'README.txt':'RappForge project\nOpen index.html in a browser. To host, upload this folder to GitHub or a static host such as Vercel. Review generated code before running or publishing.'}),slug(current().name)+'.zip');$('downloadDialog').close()};
 $('studioToggle').onclick=()=>setStudio(!studioOpen);$('projectSearch').oninput=renderProjects;
-$('renameBtn').onclick=()=>{let n=prompt('Project name',current().name);if(n?.trim()){current().name=n.trim().slice(0,80);$('projectTitle').textContent=current().name;renderProjects();save()}};
+$('renameBtn').onclick=()=>{$('projectNameInput').value=current().name;$('renameDialog').showModal();$('projectNameInput').select()};
+$('cancelRename').onclick=()=>$('renameDialog').close();
+$('renameForm').onsubmit=e=>{e.preventDefault();let n=$('projectNameInput').value.trim();if(n){current().name=n.slice(0,80);$('projectTitle').textContent=current().name;renderProjects();save();$('renameDialog').close()}};
 function clearAttachment(){attachment=null;$('attachmentChip').hidden=true;$('attachInput').value=''}
 $('attachBtn').onclick=()=>$('attachInput').click();$('clearAttachment').onclick=clearAttachment;$('attachInput').onchange=async()=>{let f=$('attachInput').files[0];if(!f)return;if(f.size>12000){alert('Choose a text/code file under 12 KB.');clearAttachment();return}attachment={name:f.name,text:await f.text()};$('attachmentName').textContent=f.name;$('attachmentChip').hidden=false;if($('mode').value==='instant'){$('mode').value='ai';syncEngine()}};
 function publishTab(which){$('gitPanel').hidden=which!=='git';$('vercelPanel').hidden=which!=='vercel';$('tabGit').classList.toggle('selected',which==='git');$('tabVercel').classList.toggle('selected',which==='vercel');$('copyRepoURL').disabled=!current().github?.url}
@@ -234,14 +292,17 @@ $('importBtn').onclick=()=>$('importInput').click();$('importInput').onchange=as
 function removeProject(p){if(busy||!p)return;if(confirm('Delete "'+p.name+'" from your workspace? Download it first if you want to keep it.')){projects=projects.filter(x=>x.id!==p.id);if(!projects.length)projects.push(blank());if(!current())currentId=projects[0].id;renderProject();save()}}
 $('deleteProject').onclick=()=>removeProject(current());
 $('legacyImport').onclick=importLegacy;
-$('quickAI').onclick=()=>{$('mode').value='game';syncEngine();if(activeModel)$('prompt').focus();else settings()};
-$('quickInstant').onclick=()=>{$('mode').value='instant';syncEngine();$('prompt').focus()};
+if(account.guest){
+ $('syncNow').hidden=true;document.querySelector('.delete-details').hidden=true;
+ $('accountCaption').textContent='Sign in for cloud saves';$('signOut').textContent='Go to sign in';
+ $('storageInfo').querySelector('small').textContent='Guest projects stay in this browser. Download your work before clearing browser data.'
+}
 $('accountName').textContent=account.username;$('accountAvatar').textContent=account.username[0].toUpperCase();
-$('accountButton').onclick=()=>{$('accountDetail').textContent='Signed in as '+account.username;$('accountProjectCount').textContent=projects.length+' / 12 projects';$('usageCount').textContent=(Number(localStorage.getItem(USAGE))||0)+' AI requests on this device';$('accountStatus').textContent='';$('accountDialog').showModal()};
+$('accountButton').onclick=()=>{$('accountDetail').textContent=account.guest?'Guest · this browser only':'Signed in as '+account.username;$('accountProjectCount').textContent=projects.length+' / 12 projects';$('usageCount').textContent=(Number(localStorage.getItem(USAGE))||0)+' AI requests on this device';$('accountStatus').textContent='';$('accountDialog').showModal()};
 $('closeAccount').onclick=()=>$('accountDialog').close();
 $('syncNow').onclick=resolveCloud;
-$('signOut').onclick=async()=>{if(busy&&!confirm('Stop generation and sign out?'))return;try{persist();if(dirty&&!cloudConflict)await syncCloud();if(dirty&&!confirm('Some changes have not synced. Sign out and keep a local copy?'))return;await endAccount('logout','',()=>worker?.terminate())}catch(e){$('accountStatus').textContent=e.message}};
+$('signOut').onclick=async()=>{if(busy&&!confirm('Stop generation and sign out?'))return;try{persist();if(!account.guest&&dirty&&!cloudConflict)await syncCloud();if(!account.guest&&dirty&&!confirm('Some changes have not synced. Sign out and keep a local copy?'))return;await endAccount('logout','',()=>worker?.terminate())}catch(e){$('accountStatus').textContent=e.message}};
 $('deleteAccount').onclick=async()=>{if(busy||syncing){$('accountStatus').textContent='Wait for the current operation.';return}const pwd=$('deletePassword').value;if(!pwd||!confirm('Permanently delete your account and cloud projects?'))return;$('deleteAccount').disabled=true;try{await endAccount('delete',pwd,()=>{accountDeleted=true;clearTimeout(cloudTimer);worker?.terminate();localStorage.removeItem(KEY)})}catch(e){$('accountStatus').textContent=e.message;$('deleteAccount').disabled=false}};
 window.addEventListener('pagehide',persist);
-window.addEventListener('online',()=>{if(dirty)resolveCloud()});
-loadStore();renderProject();syncEngine();modelUI();updateLegacyButton();initCloud();starterAssets().catch(()=>{});
+window.addEventListener('online',()=>{if(!account.guest&&dirty)resolveCloud()});
+loadStore();renderProject();syncEngine();modelUI();updateLegacyButton();if(!account.guest)initCloud();else $('saveStatus').textContent='Saved on this device';starterAssets().catch(()=>{});

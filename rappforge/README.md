@@ -1,23 +1,32 @@
-# RappForge Game Lab — hosted edition
+# RappForge AI 6
 
-An original browser game-development workspace, inspired by conversational coding tools but not a copy of any proprietary interface. Static files deploy on Vercel with no paid inference API. Accounts and private project workspaces use Vercel Blob. Publishing uses optional user-supplied GitHub/Vercel access tokens or Vercel import. Project history and conversations are synced across signed-in devices.
+[Open the studio](https://rappforge-game-lab.vercel.app/) · [Install on Windows](https://rappforge-game-lab.vercel.app/?install=1)
 
-- Instant builder: deterministic parser and six original playable starter engines (including arcade football), theme/difficulty/levels/seed/name edits, no network inference.
-- AI coder: Qwen2.5-Coder 0.5B via Transformers.js (555–862 MB ONNX; WebGPU q4/q4f16, CPU q8), or 1.5B via Wllama 3.8.1 (753 MB official Q2_K GGUF, temporary memory loading). Explicitly initiate a model download. AI game mode builds an instant playable game first, then asks the local model for a compact design refinement. Applying a validated refinement is optional; the model cannot overwrite newer edits. Refinement stops after 75 seconds, and the instant game remains playable. Custom code generates HTML; Ask AI answers ordinary questions. Runtime and cache add storage. Clear AI downloads in settings to reclaim model space without deleting projects. This is not GPT-6.3 or an equivalently capable model.
-- Preview: first-party starter games use a validated configuration and a direct play page. Custom and imported code uses a sandboxed iframe with a restrictive initial CSP; only scripts permitted, not same-origin, popups, forms or top navigation. Review code before exporting/running outside the workbench. Error capture can be sent back to the model. The sandbox is not a complete guarantee against every possible resource or navigation behavior.
-- Local project storage, undo, source editor, import/export standalone HTML. Right-click project to delete with confirmation. Model worker unload frees active model memory; browser cache may stay. Downloads, initialization, real inference self-test, and ready are distinct; setup and inference have timeouts and cancellation. Instant mode remains available during setup.
-- Internet required for initial model/runtime download; if blocked or GPU/RAM insufficient, Instant remains available. CPU may be slow. Never uses a paid inference endpoint. No guarantee of flawless code or AAA quality.
+Sign in with your RappForge username. Guest mode stores projects in this browser under a separate identity. Guest projects are never automatically uploaded. Use Download and Import HTML to move a program. Account sync supports up to 12 projects and 3.5 MB. Wait for “Synced to cloud” before moving to another device. Under Account, refresh sync to compare conflicts. This version has no email recovery.
 
-Serve with any static HTTP server; Vercel uses the root folder. Models are official open model conversions: https://huggingface.co/onnx-community/Qwen2.5-Coder-0.5B-Instruct and https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct-GGUF. Runtime dependency: https://github.com/huggingface/transformers.js.
+## Start a project
 
-AI chat provides local programming answers. AI coder creates single-file HTML games/apps. Project downloads include standalone HTML or a ZIP. GitHub publishing can create a repository or commit index.html into an existing repository after confirmation; Vercel import is the recommended way to link and auto-deploy it. Optional direct Vercel REST publishing depends on browser CORS, token permissions and provider quotas; tokens never enter browser local storage, model prompts or generated code. The website cannot use your ChatGPT subscription as an inference API.
+Choose a mode under the message or select a game cover.
 
-Run `node test-engine.mjs`, `node test-publishing.mjs`, `node test-worker.mjs` and `node --check app.js` / `node --check model-worker.js` to test parsing, compilation, provider request handling with mocks, model lifecycle with mocked inference, ZIP and syntax. Real neural inference and authenticated publish need actual device/provider access.
+- **Instant game** builds a standalone game from a local engine. It understands six game genres, map seeds, themes, stages, names and difficulty. Example: “Create a desert racer with three levels called Dust Run.” Add a follow-up like “make it harder and add a level.” Covers are concept illustrations.
+- **AI game planner** uses the game engine and asks a local model to select a layout or difficulty in the background. You choose whether to apply it. It cannot change your program after a newer edit.
+- **AI coding** writes original HTML, CSS and JavaScript. Request one small complete program at a time. Review generated code and test win conditions, input and restart. Code can be wrong or incomplete, especially on small models. Studio has a code editor, console and repair button. Source and context limits apply.
+- **Ask AI** answers ordinary questions using a model running on the device. It has no live web search.
 
-## Accounts, cloud saves, Chrome installation
-Sign up with a unique username and password (12+ chars). Accounts use secure session cookies and salted, peppered scrypt password hashes, in private Vercel Blob storage. No email/password recovery is implemented. Projects are isolated by server-verified account ID and saved both locally and to a private cloud workspace (up to 12 projects / 3.5 MB JSON). Wait for “Synced to cloud” before switching devices. Conflicts require a choice in Account → Refresh cloud sync. The old unsigned local workspace can be copied via “Import old projects”; the original local copy is retained. Deleting an account removes its cloud workspace and invalidates its sessions, but cannot remove cached copies on other devices.
+In AI settings, choose Qwen Coder 0.5B for speed or Qwen Coder 1.5B for a larger local model. The app runs an inference check before it says ready. Automatic tries graphics acceleration when supported. Try CPU if the GPU does not work. No AI API key or inference credits are used. These are compact open-weight models, not GPT. CPU inference may take minutes. Hosting, storage, RAM and input/output limits apply.
 
-Each device still downloads and runs its own model. Qwen Coder 0.5B CPU is recommended for low-memory PCs. Model startup now allows up to 30 minutes without a CPU progress event; the model is not marked ready until real inference succeeds. Local inference is unmetered, not frontier-model quality, and may be slow or fail on restricted/low-memory computers. The site uses Vercel's free hosting/storage plan subject to quotas. No paid inference API. Chrome may offer installation via the address bar or menu; the app manifest, icons, robots.txt and sitemap are available. Google indexing is not guaranteed.
+0.5B uses Transformers.js with a browser-managed 555–862 MB ONNX download. 1.5B uses a 753 MB Q2_K GGUF temporary download through Wllama, and may download again in a fresh tab. Runtime files and RAM are extra. You can also select your own trusted, single-file GGUF Instruct model from disk. It stays on the device. Browser compatibility and RAM vary. No model weights are in this repository.
+- https://huggingface.co/onnx-community/Qwen2.5-Coder-0.5B-Instruct
+- https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct-GGUF
 
-## Fast mode
-Instant game has no generation quota. AI game mode immediately compiles a game and runs a short one-token constrained background design choice when the model is ready. Apply refinements only when you want to reload the preview. The 1.5B Q2 model uses a temporary download instead of the OPFS cache; it may require downloading on each new page and uses RAM. Automatic attempts GPU; multi-core WASM CPU uses up to 4 threads when the browser supports cross-origin isolation. Model quality and speed depend on hardware.
+## Windows
+
+Open Install app and follow the Chrome or Edge prompts. Open the installed app and right-click its icon to pin it to the Windows taskbar. The separate .url shortcut opens a browser tab. Internet is required for initial startup, cloud services and model downloads. No Python is needed.
+
+## Publishing and development
+
+The preview uses first-party logic with a validated game specification, or a sandboxed frame for AI or imported programs. Review code before exporting, opening outside the sandbox or publishing. Use Download for HTML or ZIP. GitHub and Vercel publishing use optional user credentials with their respective services. Tokens are not saved to projects or sent to the model.
+
+Run npm test with Node 22+ for unit and regression tests. In Vercel set the project root to rappforge, use the static app plus api/*.mjs and provide RAPPFORGE_AUTH_SECRET (a stable, randomly generated secret of at least 64 characters) and a connected private Vercel Blob store. Keep the secret and store unchanged across deployments to preserve access to accounts. server/origin.mjs lists the authorized production origins. The static UI can be tested in guest mode over localhost. Full accounts require the API.
+
+DM Sans and Lucide license notices are provided alongside the assets.

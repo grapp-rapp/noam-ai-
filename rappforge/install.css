@@ -1,0 +1,46 @@
+#rfInstall {
+  width: min(425px, calc(100% - 28px));
+  max-width: none;
+  max-height: calc(100dvh - 30px);
+  margin: auto;
+  padding: 24px;
+  box-sizing: border-box;
+  color-scheme: light;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid #dce5e1;
+  border-radius: 23px;
+  background: #fff;
+  color: #192523;
+  box-shadow: 0 24px 80px #19252329;
+  font: 14px/1.5 "Inter", "Segoe UI", system-ui, sans-serif;
+  text-align: left;
+}
+#rfInstall::backdrop { background: rgba(19,33,30,.33); backdrop-filter: blur(3px) }
+#rfInstall [hidden], #rfInstall:not([open]), #rfInstall .rfInstallStatus:empty,
+#rfInstall ol:not(:has(li:not([hidden]))) { display: none }
+#rfInstall .rfInstallHead { display: flex; align-items: flex-start; justify-content: space-between }
+#rfInstall button { cursor: pointer; appearance: none; border: 0; font: inherit; color: inherit; background: transparent; padding: 0; border-radius: 10px }
+#rfInstall button:focus-visible, #rfInstall a:focus-visible { outline: 2px solid #087f70; outline-offset: 3px }
+#rfInstall .rfInstallClose { margin: -5px -5px 0 0; width: 36px; height: 36px; color: #536460; font: 24px/1 system-ui }
+#rfInstall .rfInstallClose:hover { background: #f1f6f4 }
+#rfInstall h2 { font: inherit; font-weight: 660; font-size: 23px; line-height: 1.2; letter-spacing: -.65px; margin: 16px 0 7px; color: inherit }
+#rfInstall p { font: inherit; color: #536460; margin: 0 }
+#rfInstall [data-native] { background: #087f70; color: #fff; font-weight: 600; padding: 12px 18px; margin-top: 18px; width: 100%; text-align: center; justify-content: center }
+#rfInstall [data-native]:hover { background: #05685c }
+#rfInstall [data-native]:disabled { cursor: wait; opacity: .7 }
+#rfInstall ol { counter-reset: rf-step; list-style: none; margin: 22px 0 0; padding: 0 }
+#rfInstall li { counter-increment: rf-step; position: relative; margin: 16px 0 0; padding-inline-start: 34px }
+#rfInstall li::before { content: counter(rf-step); position: absolute; left: 0; top: 0; width: 23px; height: 23px; border-radius: 50%; background: #e6f5f0; color: #086d5f; font-size: 12px; font-weight: 650; line-height: 23px; text-align: center }
+#rfInstall li.rfInstallManual::before { top: 5px }
+#rfInstall .rfInstallOptions { display: inline-flex; padding: 3px; background: #eff3f2; border-radius: 10px; margin-bottom: 9px }
+#rfInstall .rfInstallOptions button { padding: 5px 14px; font-size: 13px; font-weight: 560; border-radius: 8px; color: #536460 }
+#rfInstall .rfInstallOptions [aria-pressed="true"] { background: #fff; box-shadow: 0 1px 3px #19252322; color: #192523 }
+#rfInstall .rfInstallStatus { margin-top: 16px; font-size: 13px; font-weight: 500; color: #087568 }
+#rfInstall .rfInstallFallback { border-top: 1px solid #e8edeb; padding-top: 16px; margin-top: 20px }
+#rfInstall .rfInstallFallback a { text-decoration: underline; text-underline-offset: 3px; color: #086d5f; font-weight: 600 }
+#rfInstall .rfInstallFallback p { font-size: 12px; margin-top: 5px }
+@media (max-width: 430px) {
+  #rfInstall { padding: 20px; border-radius: 18px }
+  #rfInstall .rfInstallOptions button { min-height: 34px }
+}

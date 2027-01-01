@@ -24,3 +24,10 @@ const repaired=resolveGamePlan('{ "genre":"forest","title":"Wild Path","theme":"
 assert.equal(repaired.spec.genre,"platform");assert.equal(repaired.spec.theme,"forest");assert.equal(repaired.spec.title,"Wild Path");assert.equal(repaired.source,"assisted");
 assert.equal(resolveGamePlan("bad output","Make a racer").source,"instant");
 console.log("PASS: repair incorrect AI game fields and disclose deterministic fallback");
+
+const {reviewProgram}=await import('./engine.mjs');
+assert.deepEqual(reviewProgram('<script>score++;reset()</script>', 'Restart the game, win after 5 clicks'),['the end condition']);
+assert.deepEqual(reviewProgram('<script>if(score>=5)win()</script>', 'win after 5 clicks'),[]);
+assert.deepEqual(reviewProgram('<body>Static</body>','make a counter'),['interactivity']);
+assert.ok(extractHTML('<html><body>Static</body></html>').includes('Static'));
+console.log('PASS: code review reminders and static HTML programs');
