@@ -343,3 +343,9 @@ dialog::backdrop{background:#12231f52;backdrop-filter:blur(3px)}
  .topbar{height:56px}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation-duration:.01ms!important}}
+.game-choices{display:flex;align-items:center;gap:18px}
+.game-choices a{color:var(--accent);font-size:13px;text-decoration:none;font-weight:550}
+.game-choices a:hover{text-decoration:underline}
+#rememberBox{margin:8px 0}
+#rememberModel{accent-color:var(--accent);vertical-align:middle}
+@media(max-width:480px){.game-choices{gap:11px}.game-choices a,.game-choices button{font-size:12px}.sample-head{font-size:13px}}

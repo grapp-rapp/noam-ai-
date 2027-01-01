@@ -4,7 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#ffffff"><title>RappForge AI — Game Lab</title>
 <meta name="description" content="Build original games from a conversation, edit code and test them in a live workspace.">
-<link rel="stylesheet" href="style.css?v=13">
+<link rel="stylesheet" href="style.css?v=15">
 <link rel="canonical" href="https://rappforge-game-lab.vercel.app/">
 <link rel="manifest" href="./manifest.webmanifest?v=13">
 <link rel="icon" type="image/svg+xml" href="./icon.svg?v=13">
@@ -94,7 +94,7 @@
         <div class="composer-foot">
           <button type="button" class="icon" id="attachBtn" title="Attach text or code file" aria-label="Attach text or code file"><svg aria-hidden="true" class="ico"><use href="#ico-Plus"/></svg></button>
           <label class="mode-pick"><span class="mode-icon"><svg aria-hidden="true" class="ico"><use href="#ico-Gamepad2"/></svg></span><span id="modeName">Instant game</span><svg aria-hidden="true" class="ico"><use href="#ico-ChevronDown"/></svg>
-           <select id="mode" aria-label="Generation mode"><option value="instant">Instant game</option><option value="game">AI game planner</option><option value="ai">AI coding</option><option value="chat">Ask AI</option></select>
+           <select id="mode" aria-label="Generation mode"><option value="instant">Instant game</option><option value="game">Fast AI game</option><option value="ai">AI coding</option><option value="chat">Ask AI</option></select>
           </label>
           <button class="send" id="send" type="submit" title="Build" aria-label="Build"><svg aria-hidden="true" class="ico"><use href="#ico-ArrowUp"/></svg></button>
         </div>
@@ -102,7 +102,7 @@
       <div class="footnote" id="footnote"></div>
     </div>
     <div class="inspire" id="inspire">
-      <div class="sample-head"><b>Start with a game</b><button id="allGames" aria-expanded="false">View all <svg aria-hidden="true" class="ico"><use href="#ico-ChevronRight"/></svg></button></div>
+      <div class="sample-head"><b>Start with a game</b><div class="game-choices"><a href="./flight" target="_blank" rel="noopener">Play AI demos ↗</a><button id="allGames" aria-expanded="false">View all <svg aria-hidden="true" class="ico"><use href="#ico-ChevronRight"/></svg></button></div></div>
       <div class="suggestions">
         <button type="button" data-prompt="Create a neon arcade racer with three levels called Neon Circuit" class="sample sample-0"><div class="sample-art"></div><div class="sample-title">Neon Circuit<svg aria-hidden="true" class="ico"><use href="#ico-ArrowUpRight"/></svg></div></button><button type="button" data-prompt="Create a forest platform adventure with four stages called Forest Quest" class="sample sample-1"><div class="sample-art"></div><div class="sample-title">Forest Quest<svg aria-hidden="true" class="ico"><use href="#ico-ArrowUpRight"/></svg></div></button><button type="button" data-prompt="Create a futuristic space combat game with three waves called Orbital Drift" class="sample sample-2"><div class="sample-art"></div><div class="sample-title">Orbital Drift<svg aria-hidden="true" class="ico"><use href="#ico-ArrowUpRight"/></svg></div></button><button type="button" data-prompt="Create an arcade football game with 3 matches called Floodlight League" class="sample sample-3"><div class="sample-art"></div><div class="sample-title">Floodlight League<svg aria-hidden="true" class="ico"><use href="#ico-ArrowUpRight"/></svg></div></button><button type="button" data-prompt="Create a first-person icy dungeon exploration game with three levels called Frost Vault" class="sample sample-4"><div class="sample-art"></div><div class="sample-title">Frost Vault<svg aria-hidden="true" class="ico"><use href="#ico-ArrowUpRight"/></svg></div></button><button type="button" data-prompt="Create a desert arena survival game with 3 waves called Dust Patrol" class="sample sample-5"><div class="sample-art"></div><div class="sample-title">Dust Patrol<svg aria-hidden="true" class="ico"><use href="#ico-ArrowUpRight"/></svg></div></button>
       </div>
@@ -130,13 +130,14 @@
   <div class="dialog-top"><div><h2>Local AI</h2><p id="setupDescription">Choose one model to run on this computer.</p></div><button id="closeSettings" class="icon" aria-label="Close settings">×</button></div>
   <div class="model-options">
     <label class="model-row"><input type="radio" name="model" value="tiny" checked><span><b>Qwen Coder 0.5B</b><small>Faster on laptops · 555–862 MB</small></span><span class="tag">Fast</span></label>
-    <label class="model-row"><input type="radio" name="model" value="balanced"><span><b>Qwen Coder 1.5B</b><small>Larger model · 753 MB · uses temporary memory</small></span><span class="tag">Quality</span></label>
+    <label class="model-row"><input type="radio" name="model" value="balanced"><span><b>Qwen Coder 1.5B</b><small>Larger model · 753 MB</small></span><span class="tag">Quality</span></label>
 
     <label class="model-row"><input type="radio" name="model" value="file"><span><b>Use a local GGUF model</b><small>For more powerful PCs with larger coding models</small></span></label>
   </div>
+  <div id="rememberBox" hidden><label class="model-notice"><input type="checkbox" id="rememberModel"> Keep 1.5B on this device for faster starts (753 MB)</label></div>
   <div id="fileModel" hidden><label>Choose a compatible GGUF Instruct file<input type="file" id="ggufFile" accept=".gguf"></label><p>The file stays on your PC. Larger models need more RAM. Compatibility depends on your file and browser.</p></div>
   <label class="device-label">Compute <select id="device"><option value="auto" selected>Automatic · GPU first</option><option value="wasm">Multi-core CPU fallback</option><option value="webgpu">WebGPU only</option></select></label>
-  <div class="model-notice">Automatic tries your GPU first. If it fails, try CPU. The 1.5B model may download again after you close this tab.</div><div class="model-meter" id="modelMeter" hidden><div id="modelMeterBar"></div></div>
+  <div class="model-notice">Automatic tries your GPU first. Saved models are reused when available. Clear AI downloads to free storage.</div><div class="model-meter" id="modelMeter" hidden><div id="modelMeterBar"></div></div>
   <div id="modelStatus" class="model-status" role="status">You can keep building while the model loads.</div>
   <div class="model-actions"><button id="loadModel" class="primary">Download & activate</button><button id="unloadModel" class="outline">Unload AI</button></div><div class="model-notice" id="modelStorage"></div><button id="clearModels" class="outline">Clear AI downloads</button>
   <div class="model-links"><a href="https://huggingface.co/onnx-community/Qwen2.5-Coder-0.5B-Instruct" target="_blank" rel="noopener noreferrer">Model source ↗</a><a href="https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct-GGUF" target="_blank" rel="noopener noreferrer">1.5B source ↗</a></div>
@@ -179,7 +180,7 @@
  <div id="accountStatus" class="model-status" role="status"></div>
 </dialog>
 <dialog id="renameDialog"><form method="dialog" id="renameForm"><div class="dialog-top"><h2>Rename project</h2><button class="icon" id="cancelRename" type="button" aria-label="Cancel rename"><svg aria-hidden="true" class="ico"><use href="#ico-X"/></svg></button></div><input id="projectNameInput" type="text" aria-label="Project name" maxlength="80" required><button class="primary">Save name</button></form></dialog>
-<script type="module" src="auth-client.mjs?v=14"></script>
-<script type="module" src="./install.mjs?v=13"></script>
+<script type="module" src="auth-client.mjs?v=15"></script>
+<script type="module" src="./install.mjs?v=15"></script>
 </body>
 </html>

@@ -10,9 +10,36 @@ const progress=p=>{
  else if(p.status==='done')report('progress',{stage:'initialize',message:'File downloaded · preparing model runtime…'});
  else if(p.status==='ready')report('progress',{stage:'initialize',message:'Files ready · initializing inference session…'});
 };
-async function runModel(messages,maxTokens,stream=false,choices=null,code=false){
+async function runModel(messages,maxTokens,stream=false,choices=null,code=false,syntax=null){
  let streamed='',last=0;
  const options={max_new_tokens:maxTokens,do_sample:false,return_full_text:false};
+ // Traverse the token trie for each expression in sequence. Every valid
+ // action retains its actual model logit. Multi-token names are supported.
+ if(syntax){
+  const groups=syntax.map(group=>group.map(word=>generator.tokenizer.encode(word,{add_special_tokens:false}).map(Number)));
+  if(groups.some(g=>g.some(path=>!path.length)))throw Error('Could not encode the game library.');
+  let rootLength;
+  class SyntaxProcessor extends library.LogitsProcessor{
+   _call(ids,logits){
+    rootLength??=ids[0].length;
+    let paths=groups[0], index=0;
+    for(let i=rootLength;i<ids[0].length;i++){
+     paths=paths.filter(x=>x[0]===Number(ids[0][i])).map(x=>x.slice(1));
+     if(paths.some(p=>!p.length))paths=groups[++index]||[];
+    }
+    const allowed=index===groups.length?[Number(generator.tokenizer.eos_token_id)]:[...new Set(paths.map(x=>x[0]))];
+    const v=logits.data, width=logits.dims.at(-1);
+    if(!allowed.length||allowed.some(i=>!Number.isInteger(i)||i<0||i>=width))throw Error('Could not decode the game program.');
+    for(let start=0;start<v.length;start+=width){
+      const values=allowed.map(i=>v[start+i]);
+      v.fill(-Infinity,start,start+width);
+      allowed.forEach((id,i)=>{v[start+id]=values[i]});
+    }
+    return logits
+   }
+  }
+  const list=new library.LogitsProcessorList();list.push(new SyntaxProcessor());options.logits_processor=list;
+ }
  if(choices?.length){
   // Keep the model's relative probabilities, masking all tokens outside the
   // menu of valid designs. This is genuine model inference, not a canned pick.
@@ -73,7 +100,7 @@ self.onmessage=async({data})=>{
   else if(data.type==='generate'){
    if(!generator||!active)throw Error('Activate a model first.');
    report('generating',{chars:0,text:''});
-   let text=await runModel(data.messages,Math.min(3072,data.maxTokens||256),!data.choices?.length,data.choices,data.code===true);
+   let text=await runModel(data.messages,Math.min(3072,data.maxTokens||256),!data.choices?.length,data.choices,data.code===true,data.syntax);
    if(cancelled){report('cancelled');return}
    if(typeof text!=='string'||!text.trim())throw Error('The model produced no text.');
    if(data.choices?.length&&!data.choices.map(String).includes(text.trim()))throw Error('Model returned an invalid design choice.');

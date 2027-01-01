@@ -51,3 +51,16 @@ export function fastChoiceResult(output,brief,base,previous=null){
  if(!s)throw Error('AI did not choose a supported genre.');
  return {spec:s,source:'assisted'};
 }
+
+// A short, validated program instead of regenerating a complete HTML document.
+// The runtime dispatches these names to local functions, never to eval.
+const syntax=[['rules('],['turbo','steady','cruise'],[','],['combo','double','repair'],[','],['shield','bonus','boost'],[')']];
+export function ruleRequest(text,base){
+ const content='// '+base.genre+': '+String(text).trim().replace(/[\r\n]+/g,' ').slice(0,180)+'\n';
+ return {type:'generate',messages:[{role:'user',content}],syntax,maxTokens:25};
+}
+export function ruleResult(text,base){
+ const code=String(text).trim();
+ if(!/^rules\((turbo|steady|cruise),(combo|double|repair),(shield|bonus|boost)\)$/.test(code))throw Error('Invalid game rules.');
+ return {...base,rules:code};
+}

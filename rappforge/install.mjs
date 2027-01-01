@@ -9,7 +9,7 @@ const desktop = !ios && !android;
 const controls = document.querySelectorAll('#installBtn, #installApp, [data-install]');
 let installed = appWindow.matches || !!navigator.standalone;
 let pending;
-let prompting = false;
+let attempt = 0;
 let dialog;
 let selected = /Edg\//.test(navigator.userAgent) ? 'edge' : 'chrome';
 let announcement = '';
@@ -18,7 +18,7 @@ const pin = mac
   : 'Right-click the RappForge icon on the Windows taskbar, then choose Pin to taskbar.';
 const stylesheet = document.createElement('link');
 stylesheet.rel = 'stylesheet';
-stylesheet.href = new URL('./install.css?v=13', import.meta.url).href;
+stylesheet.href = new URL('./install.css?v=15', import.meta.url).href;
 document.head.appendChild(stylesheet);
 
 function update() {
@@ -44,14 +44,13 @@ function update() {
   node('h2').textContent = installed ? 'RappForge is installed' : 'Install RappForge';
   node('.rfInstallIntro').textContent = installed
     ? (desktop ? 'Open the app from your computer whenever you want.' : 'Open RappForge from your home screen.')
-    : (desktop ? 'Open the studio in its own window. You’ll need an internet connection to launch it.' : 'Add the studio to your home screen. You’ll need an internet connection to launch it.');
-  node('[data-native]').hidden = !ready && !prompting;
-  node('[data-native]').disabled = prompting;
-  node('[data-native]').textContent = prompting ? 'Waiting for your browser…' : 'Install app';
-  node('.rfInstallManual').hidden = installed || !desktop || ready || prompting;
+    : (desktop ? 'RappForge is already open in this tab. Install it for a separate window. You’ll still need internet to launch it.' : 'Use RappForge here or add it to your home screen. You’ll need internet to launch it.');
+  node('[data-native]').hidden = !ready;
+  node('[data-continue]').textContent = installed ? 'Got it' : 'Continue in browser';
+  node('.rfInstallManual').hidden = installed || !desktop || ready;
   node('[data-pin]').hidden = !desktop;
   node('[data-pin]').textContent = pin;
-  node('[data-mobile]').hidden = installed || desktop || ready || prompting;
+  node('[data-mobile]').hidden = installed || desktop || ready;
   node('[data-mobile]').textContent = ios
     ? 'In Safari, tap Share → Add to Home Screen → Add.'
     : 'In Chrome, tap ⋮ → Add to Home screen and follow the prompts.';
@@ -62,9 +61,9 @@ function update() {
     tab.setAttribute('aria-pressed', String(selected === tab.dataset.browser));
   }
   node('[data-confirm]').hidden = installed || !desktop;
-  node('[data-confirm]').textContent = ready || prompting
-    ? 'Confirm the installation in your browser and open RappForge.'
-    : 'Choose Install and open RappForge.';
+  node('[data-confirm]').textContent = ready
+    ? 'Click Install app above, then choose Install in the browser pop-up.'
+    : 'Choose Install, then open the RappForge app.';
   node('.rfInstallFallback').hidden = installed || !desktop || mac;
   node('.rfInstallStatus').textContent = announcement;
 }
@@ -81,7 +80,11 @@ function openInstall() {
       </div>
       <h2 id="rfInstallTitle"></h2>
       <p id="rfInstallIntro" class="rfInstallIntro"></p>
-      <button type="button" data-native hidden>Install app</button>
+      <div class="rfInstallActions">
+        <button type="button" data-native hidden>Install app</button>
+        <button type="button" data-continue>Continue in browser</button>
+      </div>
+      <div role="status" aria-live="polite" class="rfInstallStatus"></div>
       <ol>
         <li class="rfInstallManual">
           <div class="rfInstallOptions" role="group" aria-label="Your browser">
@@ -94,13 +97,13 @@ function openInstall() {
         <li data-pin></li>
         <li data-mobile></li>
       </ol>
-      <div role="status" aria-live="polite" class="rfInstallStatus"></div>
       <div class="rfInstallFallback">
         <a href="/RappForge.url" download="RappForge.url">Download a Windows shortcut</a>
         <p>Move it to your desktop. It opens RappForge in a browser tab.</p>
       </div>`;
     document.body.appendChild(dialog);
     dialog.querySelector('.rfInstallClose').onclick = () => dialog.close();
+    dialog.querySelector('[data-continue]').onclick = () => dialog.close();
     dialog.addEventListener('click', event => {
       if (event.target === dialog) {
         const rect = dialog.getBoundingClientRect();
@@ -118,35 +121,38 @@ function openInstall() {
   if (!dialog.open) dialog.showModal();
 }
 async function requestInstall() {
-  if (!pending || prompting || installed) return;
+  if (!pending || installed) return;
+  const current = ++attempt;
   const event = pending;
   pending = null;
-  prompting = true;
+  // A native prompt is single-use. Some browsers never settle its promise.
+  // Make the menu steps and the direct path back to the studio usable now.
+  announcement = 'Choose Install in the browser pop-up. If it doesn’t appear, follow the steps below.';
   update();
   try {
     const choice = await event.prompt();
-    const response = choice || await event.userChoice;
-    if (!installed) announcement = response?.outcome === 'accepted'
+    const response = choice?.outcome ? choice : await event.userChoice;
+    if (current !== attempt) return;
+    announcement = response?.outcome === 'accepted'
       ? 'Installation requested. Look for RappForge in your apps.'
       : 'You can install RappForge later from the browser menu.';
   } catch {
-    if (!installed) announcement = 'Use your browser menu to install the app.';
-  } finally {
-    prompting = false;
-    update();
-    if (dialog.open) dialog.querySelector('.rfInstallClose').focus();
+    if (current !== attempt) return;
+    announcement = 'Use your browser menu to install the app.';
   }
+  update();
 }
 window.addEventListener('beforeinstallprompt', event => {
   event.preventDefault();
+  ++attempt;
   pending = event;
   announcement = '';
   update();
 });
 function markInstalled() {
+  ++attempt;
   pending = null;
   installed = true;
-  prompting = false;
   announcement = '';
   update();
 }

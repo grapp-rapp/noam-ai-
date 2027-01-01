@@ -1,0 +1,26 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>RappForge · Flight arcade</title><link rel="icon" href="./icon.svg">
+<style>
+@font-face{font-family:DM;src:url(./dm-sans.woff2)}*{box-sizing:border-box}body{margin:0;background:#080f22;color:white;font:15px DM,Arial,sans-serif}header,nav,header a,button{display:flex;align-items:center;gap:10px}header{justify-content:space-between;height:64px;padding:0 3vw;background:#0e182d;color:white}a,button{font:inherit;color:inherit;background:none;border:none;text-decoration:none;cursor:pointer}nav a,button{border-radius:22px;padding:8px 14px;background:#20304c}nav [aria-current],button:hover{color:#041828;background:#80ffdb}main{width:min(100vw,155dvh);margin:auto}iframe{width:100%;aspect-ratio:16/9;display:block;border:0}details{margin:8px 12px;padding-bottom:8px;color:#c5d4ef;font-size:14px;overflow-wrap:anywhere}summary{cursor:pointer}code{display:block;margin:12px 0;padding:15px;background:#0e182d;color:#92ffe5}details a{text-decoration:underline}
+@media(max-width:650px){header{height:50px;font-size:12px;gap:5px}nav{gap:4px}header span{display:none}nav a,button{padding:7px 9px}details{font-size:13px}}@media(max-height:510px) and (orientation:landscape){header{height:42px;font-size:12px}main{width:min(100vw,calc((100dvh - 42px)*1.77777))}}
+</style></head><body>
+<header><a href="./" aria-label="Open RappForge"><img src="./icon.svg" width="28" alt=""><span>RappForge</span></a><nav><a id="tiny" href="?model=tiny">Solar Run</a><a id="balanced" href="?model=balanced">Vesper Flight</a></nav><button id="save" disabled>Download ↓</button></header>
+<main><iframe id="game" sandbox="allow-scripts" title="Game" allowfullscreen></iframe>
+<details><summary id="result">Opening game…</summary>
+<code id="raw"></code>These are saved results from CPU tests. Each model wrote the line above using a constrained JavaScript game library. RappForge supplies the artwork, input handling, physics, scoring functions, interface and restart. The time shown excludes loading model weights. Open a download to play offline. <a href="./">Create a game</a></details></main>
+<script type="module">
+import {examples,skyHTML,loadSky} from './sky-code.mjs?v=15';
+import {buildPreview} from './engine.mjs?v=13';
+const el=id=>document.getElementById(id),which=new URLSearchParams(location.search).get('model')==='balanced'?'balanced':'tiny',demo=examples[which];
+el(which).setAttribute('aria-current','page');
+document.title=demo.title+' · RappForge';
+try{
+ const html=skyHTML(demo,await loadSky());
+ el('game').srcdoc=buildPreview(html,'demo');
+ el('result').textContent=demo.model+'   ·   '+(demo.ms/1000).toFixed(1)+'s to write the rules   ·   View model code';
+ el('raw').textContent=demo.code;
+ el('save').disabled=false;
+ el('save').onclick=()=>{
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([html],{type:'text/html'}));a.download=demo.title+'.html';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)
+ };
+}catch(e){el('result').textContent='Game unavailable. '+e.message}
+</script></body></html>

@@ -2,6 +2,7 @@
 const CDN='https://cdn.jsdelivr.net/npm/@wllama/wllama@3.8.1/esm';
 const MODEL='https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct-GGUF/resolve/main/qwen2.5-coder-1.5b-instruct-q2_k.gguf';
 const EXPECTED=752880192;
+const SAVED_MODEL='rappforge-qwen2.5-coder-1.5b-instruct-q2_k-v1.gguf';
 const runtimeModule=()=>import(CDN+'/index.min.js');
 
 // Wllama 3 uses a llama.cpp grammar. It no longer exposes runtime.tokenize.
@@ -11,11 +12,60 @@ function designGrammar(choices){
  return 'root ::= ['+[...new Set(choices)].join('')+']';
 }
 
-async function validateGGUF(file){
- if(!(file instanceof Blob)||file.size<24||!file.name?.toLowerCase().endsWith('.gguf'))throw Error('Choose a single .gguf language model file.');
- if(/-\d{5}-of-\d{5}\.gguf$/i.test(file.name))throw Error('Choose a single-file GGUF model. Split files are unsupported.');
+async function validateGGUF(file,name=file.name){
+ if(!(file instanceof Blob)||file.size<24||!name?.toLowerCase().endsWith('.gguf'))throw Error('Choose a single .gguf language model file.');
+ if(/-\d{5}-of-\d{5}\.gguf$/i.test(name))throw Error('Choose a single-file GGUF model. Split files are unsupported.');
  const header=new DataView(await file.slice(0,8).arrayBuffer());
  if(header.getUint32(0)!==0x47475546||![2,3].includes(header.getUint32(4,true)))throw Error('This file is not a supported GGUF v2 or v3 model.');
+}
+
+// Only the built-in 1.5B weights may be persisted. Never copy a user's
+// selected GGUF, prompts or workspaces to this origin-private directory.
+async function savedWeights(){
+ try{
+  const root=await navigator.storage.getDirectory();
+  const cache=await root.getDirectoryHandle('cache');
+  const file=await (await cache.getFileHandle(SAVED_MODEL)).getFile();
+  if(file.size!==EXPECTED)return null;
+  await validateGGUF(file);
+  return file;
+ }catch{return null}
+}
+async function saveWeights(blob,signal){
+ let writer;
+ try{
+  const estimate=await navigator.storage.estimate?.();
+  if(estimate?.quota-estimate?.usage<EXPECTED+64000000)return 'unavailable';
+  signal.throwIfAborted();
+  const root=await navigator.storage.getDirectory();
+  const cache=await root.getDirectoryHandle('cache',{create:true});
+  const file=await cache.getFileHandle(SAVED_MODEL,{create:true});
+  writer=await file.createWritable();
+  signal.throwIfAborted();
+  await writer.write(blob);
+  signal.throwIfAborted();
+  await writer.close();
+  return 'saved';
+ }catch{
+  try{await writer?.abort()}catch{}
+  // Storage quotas and private browsing must not prevent inference.
+  return 'unavailable';
+ }
+}
+
+async function checkInference(runtime,signal,custom){
+ const options={grammar:designGrammar(['1','2','3']),max_tokens:1,temperature:0,stream:false,abortSignal:signal};
+ // Avoid evaluating an entire chat template for the built-in startup test.
+ // Still require a real generated token. Validate custom chat templates too.
+ if(!custom&&runtime.createCompletion){
+  try{
+   const result=await runtime.createCompletion({...options,prompt:'1'});
+   if(/^[123]$/.test(result?.choices?.[0]?.text?.trim()||''))return;
+  }catch{signal.throwIfAborted()}
+ }
+ signal.throwIfAborted();
+ const result=await runtime.createChatCompletion({...options,messages:[{role:'user',content:'1+1?'}]});
+ if(!/^[123]$/.test(result?.choices?.[0]?.message?.content?.trim()||''))throw Error('Model failed the one-token design check.');
 }
 
 export class GGUFEngine {
@@ -26,23 +76,26 @@ export class GGUFEngine {
   queueMicrotask(()=>{if(!this.closed)this.onmessage?.({data:{type,...data}})});
  }
  async download(signal,device){
-  this.emit('progress',{stage:'download',device,message:'Downloading 1.5B (753 MB) · temporary memory…'});
+  this.emit('progress',{stage:'download',device,message:'Downloading 1.5B (753 MB)…'});
   const response=await fetch(MODEL,{cache:'no-store',signal});
   if(!response.ok)throw Error('Model download HTTP '+response.status);
   if(!response.body)throw Error('No model data was received. Retry the download.');
   const total=Number(response.headers.get('content-length'))||EXPECTED;
-  const reader=response.body.getReader();let loaded=0,parts=[],last=0;
-  while(true){
-   const {done,value}=await reader.read();
-   if(done)break;
-   if(signal.aborted){await reader.cancel();signal.throwIfAborted()}
-   parts.push(value);loaded+=value.byteLength;
-   if(loaded>800000000){await reader.cancel();throw Error('Unexpected model size.')}
+  // Let the browser spool the body directly into a Blob. Keeping every
+  // Uint8Array in a JS array and copying it again can exhaust laptop memory.
+  let loaded=0,last=0;
+  const body=response.body.pipeThrough(new TransformStream({transform:(value,controller)=>{
+   signal.throwIfAborted();
+   loaded+=value.byteLength;
+   if(loaded>EXPECTED)throw Error('Unexpected model size.');
    const now=Date.now();
    if(now-last>600){last=now;const percent=Math.min(99,Math.floor(loaded/total*100));this.emit('progress',{stage:'download',device,percent,message:'Downloading model · '+percent+'%'})}
-  }
-  if(loaded<700000000)throw Error('Incomplete model download ('+loaded+' bytes).');
-  return new Blob(parts,{type:'application/octet-stream'});
+   controller.enqueue(value);
+  }}),{signal});
+  const blob=await new Response(body,{headers:{'Content-Type':'application/octet-stream'}}).blob();
+  if(blob.size!==EXPECTED)throw Error('Incomplete model download ('+blob.size+' bytes).');
+  await validateGGUF(blob,SAVED_MODEL);
+  return blob;
  }
  async load(data,signal){
   if(data.file)await validateGGUF(data.file);
@@ -53,8 +106,13 @@ export class GGUFEngine {
   const adapter=data.device!=='wasm'&&navigator.gpu?await navigator.gpu.requestAdapter().catch(()=>null):null;
   if(data.device==='webgpu'&&!adapter)throw Error('WebGPU unavailable on this device. Use CPU.');
   const threads=globalThis.crossOriginIsolated?Math.max(1,Math.min(4,navigator.hardwareConcurrency||1)):1;
-  const weights=data.file||await this.download(signal,adapter?'webgpu':'wasm');
+  const saved=!data.file&&await savedWeights();
   signal.throwIfAborted();
+  if(saved)this.emit('progress',{stage:'initialize',message:'Using saved 1.5B model on this device…'});
+  const weights=data.file||saved||await this.download(signal,adapter?'webgpu':'wasm');
+  signal.throwIfAborted();
+  // Overlap an optional first-time write with initialization on the worker.
+  const storage=data.file?'file':saved?'cached':data.remember?saveWeights(weights,signal):'temporary';
   // Reuse downloaded bytes when the graphics adapter fails initialization.
   const tryDevice=async(device)=>{
    const gpu=device==='webgpu';
@@ -65,11 +123,9 @@ export class GGUFEngine {
    await runtime.loadModel([weights],{n_ctx:4096,n_parallel:1,n_batch:128,n_ubatch:128,n_threads:threads,n_gpu_layers:gpu?9999:0,warmup:false});
    signal.throwIfAborted();
    this.emit('progress',{stage:'warmup',device,message:'Checking local inference…'});
-   const result=await runtime.createChatCompletion({messages:[{role:'user',content:'1+1?'}],grammar:designGrammar(['1','2','3']),max_tokens:1,temperature:0,stream:false,abortSignal:signal});
+   await checkInference(runtime,signal,!!data.file);
    signal.throwIfAborted();
-   const text=result?.choices?.[0]?.message?.content?.trim();
-   if(!/^[123]$/.test(text||''))throw Error('Model failed the one-token design check.');
-   return {id:'balanced',device,dtype:data.file?'Local GGUF':'GGUF Q2_K',threads:runtime.isMultithread()?runtime.getNumThreads():1};
+   return {id:'balanced',device,storage:await storage,dtype:data.file?'Local GGUF':'GGUF Q2_K',threads:runtime.isMultithread()?runtime.getNumThreads():1};
   };
   try{return await tryDevice(adapter?'webgpu':'wasm')}
   catch(e){
@@ -86,7 +142,13 @@ export class GGUFEngine {
   if(data.choices?.length){options.grammar=designGrammar(data.choices);options.max_tokens=1}
   this.emit('generating',{chars:0,text:''});
   let text='',last=0;
-  if(options.max_tokens<=12){
+  if(data.syntax){
+   // The compact game API needs no chat wrapper or markdown. Use native
+   // constrained decoding, then validate the complete program in the editor.
+   const grammar='root ::= '+data.syntax.map(group=>'('+group.map(x=>JSON.stringify(x)).join(' | ')+')').join(' ');
+   const answer=await this.runtime.createCompletion({prompt:data.messages[0].content,grammar,max_tokens:options.max_tokens,temperature:0,cache_prompt:true,stream:false,abortSignal:signal});
+   text=answer?.choices?.[0]?.text;
+  }else if(options.max_tokens<=12){
    const answer=await this.runtime.createChatCompletion({...options,stream:false});
    text=answer?.choices?.[0]?.message?.content;
   }else{
@@ -147,7 +209,7 @@ export async function clearModelDownloads(){
   const root=await navigator.storage.getDirectory();
   const directory=await root.getDirectoryHandle('cache');
   for await(const [name,entry] of directory.entries()){
-   if(entry.kind==='file'&&/^(?:__metadata__)?[a-f0-9]{40}_[^/]+\.gguf$/i.test(name))await directory.removeEntry(name);
+   if(entry.kind==='file'&&(name===SAVED_MODEL||/^(?:__metadata__)?[a-f0-9]{40}_[^/]+\.gguf$/i.test(name)))await directory.removeEntry(name);
   }
  }catch(e){if(e?.name!=='NotFoundError')throw Error('Model cache cleanup failed. '+e.message)}
 }

@@ -26,9 +26,11 @@
 #rfInstall .rfInstallClose:hover { background: #f1f6f4 }
 #rfInstall h2 { font: inherit; font-weight: 660; font-size: 23px; line-height: 1.2; letter-spacing: -.65px; margin: 16px 0 7px; color: inherit }
 #rfInstall p { font: inherit; color: #536460; margin: 0 }
-#rfInstall [data-native] { background: #087f70; color: #fff; font-weight: 600; padding: 12px 18px; margin-top: 18px; width: 100%; text-align: center; justify-content: center }
-#rfInstall [data-native]:hover { background: #05685c }
-#rfInstall [data-native]:disabled { cursor: wait; opacity: .7 }
+#rfInstall .rfInstallActions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px }
+#rfInstall .rfInstallActions button { flex: 1 0 auto; background: #087f70; color: #fff; font-weight: 600; padding: 11px 15px; text-align: center; justify-content: center }
+#rfInstall .rfInstallActions button:hover { background: #05685c }
+#rfInstall [data-native]:not([hidden]) + [data-continue] { background: #edf5f3; color: #086d5f }
+#rfInstall [data-native]:not([hidden]) + [data-continue]:hover { background: #deefeb }
 #rfInstall ol { counter-reset: rf-step; list-style: none; margin: 22px 0 0; padding: 0 }
 #rfInstall li { counter-increment: rf-step; position: relative; margin: 16px 0 0; padding-inline-start: 34px }
 #rfInstall li::before { content: counter(rf-step); position: absolute; left: 0; top: 0; width: 23px; height: 23px; border-radius: 50%; background: #e6f5f0; color: #086d5f; font-size: 12px; font-weight: 650; line-height: 23px; text-align: center }

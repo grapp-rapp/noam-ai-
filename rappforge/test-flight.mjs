@@ -1,0 +1,34 @@
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import {readFileSync} from 'node:fs';
+import {skyHTML,skyRequest,skyPrompt,quickSky,validSky,examples,describeSky,editSky} from './sky-code.mjs';
+import {ruleRequest,ruleResult} from './fast-plan.mjs';
+const files=['sky-art.js','sky-runtime.js'].map(p=>readFileSync(p,'utf8'));
+assert.equal(skyPrompt('Code a jet game at night'),true);
+assert.equal(skyPrompt('Build a jet simulator from scratch'),false);
+assert.equal(skyPrompt('Create a website about jets'),false);
+assert.equal(skyPrompt('Create a race'),false);
+assert.ok(skyRequest('x'.repeat(5000)).messages[0].content.length<210);
+for(const demo of [...Object.values(examples),quickSky('Jet shooter'),quickSky('Night jet collect gems')]){
+ assert.ok(validSky(demo.code));
+ const page=skyHTML(demo,files);
+ assert.ok(page.includes(demo.code+';'));
+ assert.ok(!page.includes('/* MISSION */'));
+ assert.ok(!page.includes('<script src'));
+ const js=page.match(/<script>([\s\S]*)<\/script>/)[1];
+ new vm.Script(js);
+ const edit=editSky(page,'Make it easier using pulse fire');
+ assert.match(edit.html,/,pulse,wall\(3\)/);
+ assert.equal(editSky(page,'unrelated request'),null);
+ assert.throws(()=>skyHTML({...demo,code:demo.code+'; alert()'},files));
+ assert.throws(()=>skyHTML({...demo,theme:'invalid'},files));
+ assert.ok(!validSky(demo.code.slice(1)));
+ assert.ok(!validSky(demo.code.replace('hit(', 'hack(')));
+ assert.ok(!validSky(demo.code+'\n'));
+}
+assert.match(describeSky(examples.tiny.code),/Collect 24/);
+assert.match(describeSky(examples.balanced.code),/Destroy 27/);
+assert.equal(ruleResult('rules(steady,repair,shield)',{genre:'sports'}).rules,'rules(steady,repair,shield)');
+assert.throws(()=>ruleResult('rules(steady,repair,shield);evil()',{}));
+assert.ok(ruleRequest('Build a racer',{genre:'racing'}).syntax.length>1);
+console.log('PASS flight rules, bounded game language, exported JavaScript, follow-ups, optional modifiers and rejection of arbitrary generated code');

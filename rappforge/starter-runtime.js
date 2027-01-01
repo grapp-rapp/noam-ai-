@@ -22,6 +22,20 @@ function txt(s,x,y,size=15,color=T.light,align='left'){g.font='600 '+size+'px sy
 function rounded(x,y,w,h,r,c){g.fillStyle=c;g.beginPath();g.roundRect(x,y,w,h,r);g.fill()}
 function gradient(x1,y1,x2,y2,a,b){let q=g.createLinearGradient(x1,y1,x2,y2);q.addColorStop(0,a);q.addColorStop(1,b);return q}
 function sparks(x,y,color,n=12){for(let i=0;i<n;i++){let a=rand(0,Math.PI*2),s=rand(30,220);particles.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:rand(.25,.75),c:color})}if(particles.length>360)particles.splice(0,particles.length-360)}
+// AI modifiers have named effects. A project cannot supply executable code.
+const mods=typeof spec.rules==='string'&&spec.rules.match(/^rules\((turbo|steady|cruise),(combo|double|repair),(shield|bonus|boost)\)$/);
+let streak=0,lastPoint=-99,boostUntil=0;
+function speedFactor(){return (mods?.[1]==='turbo'?1.15:mods?.[1]==='cruise'?.93:1)*(time<boostUntil?1.14:1)}
+function award(points){
+ if(!mods){score+=points;return}
+ if(mods[2]==='double')points*=2;
+ if(mods[2]==='repair')hp=Math.min(100,hp+6);
+ if(mods[2]==='combo'){streak=time-lastPoint<4?Math.min(5,streak+1):1;lastPoint=time;points*=streak}
+ if(mods[3]==='shield'){player.inv=Math.max(player.inv,.5);if(mode==='dungeon')world.battery+=4}
+ if(mods[3]==='bonus')points+=75;
+ if(mods[3]==='boost')boostUntil=time+2.5;
+ score+=points;
+}
 function hurt(n){if(player.inv>0)return;hp=Math.max(0,hp-n);player.inv=.7;shake=5;flash=.15;if(hp<=0)end(false)}
 function down(...names){return names.some(x=>keys.has(x)||[...touches.values()].includes(x))}
 function hit(...names){return names.some(x=>pressed.has(x))}
@@ -34,7 +48,7 @@ const instructions={
  dungeon:'W/S move · A/D turn · Q/E strafe · collect all beacons, then reach the exit'
 };
 title.textContent=spec.title;
-hint.textContent=instructions[mode];
+hint.textContent=instructions[mode]+(mods?' · '+mods[1]+' / '+mods[2]+' / '+mods[3]:'');
 const keyName=e=>e.code==='Space'?'space':e.key.toLowerCase();
 addEventListener('keydown',e=>{let k=keyName(e);if(['arrowup','arrowdown','arrowleft','arrowright','space'].includes(k))e.preventDefault();if(!keys.has(k))pressed.add(k);keys.add(k);if(k==='escape'||k==='p'){if(state==='play')pause();else if(state==='pause')resume()}if((k==='enter'||k==='space')&&['menu','over','win','next'].includes(state)){e.preventDefault();go.click()}});
 addEventListener('keyup',e=>keys.delete(keyName(e)));
@@ -48,6 +62,7 @@ function end(won){state=won?'win':'over';show(won?'Mission complete! Final score
 function advance(){score+=Math.round(1000*level+hp*3);if(level>=levels){end(true)}else{state='next';show('Stage '+level+' complete! Prepare for stage '+(level+1)+'.','Next stage')}}
 go.onclick=()=>{if(state==='pause'){resume();return}if(state==='next'){level++;hp=Math.min(100,hp+25)}else{level=1;score=0;hp=100}init();state='play';overlay.hidden=true;C.focus()};
 function init(){
+ streak=0;lastPoint=-99;boostUntil=0;
  rng=random(seed+level*9973);time=0;particles=[];entities=[];items=[];terrain=[];world={};shake=0;flash=0;player={x:W/2,y:H*.7,inv:0,vx:0,vy:0,cool:0};
  if(mode==='platform'){
   world.width=2800+level*350;world.cam=0;player.x=80;player.y=260;player.grounded=false;
@@ -70,15 +85,15 @@ function init(){
  }
 }
 function axes(){return[(down('d','arrowright')?1:0)-(down('a','arrowleft')?1:0),(down('s','arrowdown')?1:0)-(down('w','arrowup')?1:0)]}
-function movePlayer(dt,speed){let [x,y]=axes(),d=Math.hypot(x,y)||1;player.x=clamp(player.x+x/d*speed*dt,24,W-24);player.y=clamp(player.y+y/d*speed*dt,35,H-25)}
+function movePlayer(dt,speed){speed*=speedFactor();let [x,y]=axes(),d=Math.hypot(x,y)||1;player.x=clamp(player.x+x/d*speed*dt,24,W-24);player.y=clamp(player.y+y/d*speed*dt,35,H-25)}
 function step(dt){
  if(state!=='play')return;time+=dt;phase+=dt;player.inv=Math.max(0,player.inv-dt);player.cool=Math.max(0,player.cool-dt);shake=Math.max(0,shake-dt*18);flash=Math.max(0,flash-dt);
  for(let p of particles){p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt}particles=particles.filter(p=>p.life>0);
  if(mode==='platform'){
-  const speed=255;let [ax]=axes();player.vx=lerp(player.vx,ax*speed,Math.min(1,dt*14));player.x=clamp(player.x+player.vx*dt,16,world.width+200);if(hit('space','w','arrowup')&&player.grounded){player.vy=-560;player.grounded=false;sparks(player.x,player.y+18,T.accent,7)}let prev=player.y+18;player.vy+=1250*dt;player.y+=player.vy*dt;player.grounded=false;
+  const speed=255*speedFactor();let [ax]=axes();player.vx=lerp(player.vx,ax*speed,Math.min(1,dt*14));player.x=clamp(player.x+player.vx*dt,16,world.width+200);if(hit('space','w','arrowup')&&player.grounded){player.vy=-560;player.grounded=false;sparks(player.x,player.y+18,T.accent,7)}let prev=player.y+18;player.vy+=1250*dt;player.y+=player.vy*dt;player.grounded=false;
   for(let t of terrain)if(player.x+12>t.x&&player.x-12<t.x+t.w&&player.vy>=0&&prev<=t.y+4&&player.y+18>=t.y){player.y=t.y-18;player.vy=0;player.grounded=true}
-  for(let e of entities){e.x+=e.vx*dt;if(e.x<e.left||e.x>e.right)e.vx*=-1;if(Math.abs(e.x-player.x)<24&&Math.abs(e.y-player.y)<32){if(player.vy>80&&player.y<e.y){e.dead=true;player.vy=-300;score+=120;sparks(e.x,e.y,T.alt)}else{hurt(22);player.vy=-250;player.x-=Math.sign(e.x-player.x)*35}}}entities=entities.filter(e=>!e.dead);
-  for(let i of items)if(!i.got&&dist(player,i)<29){i.got=true;world.collected++;score+=100;sparks(i.x,i.y,T.accent,8)}
+  for(let e of entities){e.x+=e.vx*dt;if(e.x<e.left||e.x>e.right)e.vx*=-1;if(Math.abs(e.x-player.x)<24&&Math.abs(e.y-player.y)<32){if(player.vy>80&&player.y<e.y){e.dead=true;player.vy=-300;award(120);sparks(e.x,e.y,T.alt)}else{hurt(22);player.vy=-250;player.x-=Math.sign(e.x-player.x)*35}}}entities=entities.filter(e=>!e.dead);
+  for(let i of items)if(!i.got&&dist(player,i)<29){i.got=true;world.collected++;award(100);sparks(i.x,i.y,T.accent,8)}
   if(player.y>H+100){hurt(35);if(state==='play'){let t=terrain.filter(t=>t.x<player.x-40).at(-1)||terrain[0];player.x=t.x+t.w*.5;player.y=t.y-70;player.vy=0}}
   if(world.collected>=world.required&&Math.abs(player.x-world.exit.x)<32&&Math.abs(player.y-world.exit.y)<100)advance();world.cam=lerp(world.cam,clamp(player.x-W*.35,0,Math.max(0,world.width-W+400)),dt*7);
  }else if(mode==='arena'){
@@ -86,20 +101,20 @@ function step(dt){
   if(world.spawned<world.goal&&world.timer<=0){let edge=Math.floor(rand(0,4)),x=edge===0?-20:edge===1?W+20:rand(0,W),y=edge===2?-20:edge===3?H+20:rand(0,H);entities.push({x,y,hp:level>2&&rng()<.25?3:2,speed:rand(64,110)*difficulty+level*6});world.spawned++;world.timer=rand(.45,.95)/difficulty}
   if(down('space')&&player.cool<=0&&entities.length){let e=entities.reduce((a,b)=>dist(player,a)<dist(player,b)?a:b),a=Math.atan2(e.y-player.y,e.x-player.x);world.shots.push({x:player.x,y:player.y,vx:Math.cos(a)*500,vy:Math.sin(a)*500,life:1.5});player.cool=.15}
   for(let e of entities){let a=Math.atan2(player.y-e.y,player.x-e.x);e.x+=Math.cos(a)*e.speed*dt;e.y+=Math.sin(a)*e.speed*dt;if(dist(e,player)<28){hurt(14);e.x-=Math.cos(a)*28;e.y-=Math.sin(a)*28}}
-  for(let b of world.shots){b.x+=b.vx*dt;b.y+=b.vy*dt;b.life-=dt;for(let e of entities)if(e.hp>0&&b.life>0&&dist(b,e)<17){e.hp--;b.life=0;sparks(e.x,e.y,T.alt,5);if(e.hp<=0){score+=100;world.kills++;sparks(e.x,e.y,T.accent);if(rng()<.15)items.push({x:e.x,y:e.y})}}}
-  for(let i of items)if(dist(i,player)<24){i.got=true;hp=Math.min(100,hp+14);score+=20}items=items.filter(i=>!i.got);world.shots=world.shots.filter(b=>b.life>0);entities=entities.filter(e=>e.hp>0);if(world.kills>=world.goal)advance();
+  for(let b of world.shots){b.x+=b.vx*dt;b.y+=b.vy*dt;b.life-=dt;for(let e of entities)if(e.hp>0&&b.life>0&&dist(b,e)<17){e.hp--;b.life=0;sparks(e.x,e.y,T.alt,5);if(e.hp<=0){award(100);world.kills++;sparks(e.x,e.y,T.accent);if(rng()<.15)items.push({x:e.x,y:e.y})}}}
+  for(let i of items)if(dist(i,player)<24){i.got=true;hp=Math.min(100,hp+14);award(20)}items=items.filter(i=>!i.got);world.shots=world.shots.filter(b=>b.life>0);entities=entities.filter(e=>e.hp>0);if(world.kills>=world.goal)advance();
  }else if(mode==='space'){
   movePlayer(dt,260);world.timer-=dt;
   if(world.spawned<world.goal&&world.timer<=0){entities.push({x:rand(70,W-70),y:-30,vx:rand(-30,30),speed:rand(45,100)*difficulty+level*7,hp:2,cool:rand(.8,2.3)});world.spawned++;world.timer=rand(.48,1.05)/difficulty}
   if(down('space')&&player.cool<=0){for(let off of [-9,9])world.shots.push({x:player.x+off,y:player.y-22,vy:-650,life:1.5});player.cool=.17}
   for(let e of entities){e.y+=e.speed*dt;e.x+=Math.sin(e.y*.02)*e.vx*dt;e.cool-=dt;if(e.cool<=0&&e.y>0){let a=Math.atan2(player.y-e.y,player.x-e.x);world.enemyShots.push({x:e.x,y:e.y,vx:Math.cos(a)*155*difficulty,vy:Math.sin(a)*155*difficulty,life:4});e.cool=rand(1.4,2.8)}if(dist(e,player)<30){hurt(25);e.hp=0}if(e.y>H+40){e.hp=0;hurt(10)}}
-  for(let b of world.shots){b.y+=b.vy*dt;b.life-=dt;for(let e of entities)if(e.hp>0&&b.life>0&&dist(b,e)<22){e.hp--;b.life=0;score+=30;if(e.hp<=0){score+=100;sparks(e.x,e.y,T.accent)}}}
+  for(let b of world.shots){b.y+=b.vy*dt;b.life-=dt;for(let e of entities)if(e.hp>0&&b.life>0&&dist(b,e)<22){e.hp--;b.life=0;award(30);if(e.hp<=0){award(100);sparks(e.x,e.y,T.accent)}}}
   for(let b of world.enemyShots){b.x+=b.vx*dt;b.y+=b.vy*dt;b.life-=dt;if(dist(b,player)<16&&b.life>0){hurt(16);b.life=0}}
   entities=entities.filter(e=>e.hp>0);world.shots=world.shots.filter(b=>b.life>0);world.enemyShots=world.enemyShots.filter(b=>b.life>0);if(world.spawned>=world.goal&&!entities.length)advance();
  }else if(mode==='racing'){
-  let boost=down('w','arrowup'),brake=down('s','arrowdown');world.speed=lerp(world.speed,brake?45:boost?180:125,dt*1.5);let [ax]=axes();player.x=clamp(player.x+ax*dt*1.7,-1.1,1.1);world.distance+=world.speed*dt;world.curve=Math.sin(world.distance*.002)*.4+Math.sin(world.distance*.006)*.12;player.x=clamp(player.x-world.curve*dt*.26,-1.1,1.1);if(Math.abs(player.x)>.98){world.speed*=1-dt*.55}
+  let boost=down('w','arrowup'),brake=down('s','arrowdown');world.speed=lerp(world.speed,brake?45:(boost?180:125)*speedFactor(),dt*1.5);let [ax]=axes();player.x=clamp(player.x+ax*dt*1.7,-1.1,1.1);world.distance+=world.speed*dt;world.curve=Math.sin(world.distance*.002)*.4+Math.sin(world.distance*.006)*.12;player.x=clamp(player.x-world.curve*dt*.26,-1.1,1.1);if(Math.abs(player.x)>.98){world.speed*=1-dt*.55}
   world.spawn-=dt;if(world.spawn<=0){world.cars.push({lane:world.lanes[Math.floor(rand(0,3))],z:1,color:rng()>.5?T.alt:'#f4d77a'});world.spawn=rand(.65,1.25)/difficulty}
-  for(let e of world.cars){e.z-=world.speed*dt/640;if(e.z<.10&&e.z>-.015&&Math.abs(e.lane-player.x)<.31&&!e.hit){e.hit=true;hurt(25);world.speed*=.55;sparks(W/2+player.x*270,H-70,T.alt)}if(e.z<-.05&&!e.passed){score+=100;e.passed=true;world.passed++}}world.cars=world.cars.filter(e=>e.z>-.15);if(world.distance>=world.goal)advance();
+  for(let e of world.cars){e.z-=world.speed*dt/640;if(e.z<.10&&e.z>-.015&&Math.abs(e.lane-player.x)<.31&&!e.hit){e.hit=true;hurt(25);world.speed*=.55;sparks(W/2+player.x*270,H-70,T.alt)}if(e.z<-.05&&!e.passed){award(100);e.passed=true;world.passed++}}world.cars=world.cars.filter(e=>e.z>-.15);if(world.distance>=world.goal)advance();
  }else if(mode==='sports'){
   world.clock-=dt;world.kick=Math.max(0,world.kick-dt);movePlayer(dt,240);player.x=clamp(player.x,58,W-58);player.y=clamp(player.y,58,H-58);
   let ball=world.ball,r=world.rival,k=world.keeper;r.cool=Math.max(0,r.cool-dt);
@@ -115,17 +130,17 @@ function step(dt){
   ball.x+=ball.vx*dt;ball.y+=ball.vy*dt;ball.vx*=Math.pow(.43,dt);ball.vy*=Math.pow(.43,dt);
   if(ball.y<47||ball.y>H-47){ball.y=clamp(ball.y,47,H-47);ball.vy*=-.8}
   if(ball.x<46||ball.x>W-46){
-   if(Math.abs(ball.y-H/2)<78){if(ball.x>W/2){world.scoreA++;score+=400;sparks(ball.x,ball.y,T.accent,28)}else{world.scoreB++;hp=Math.max(0,hp-22)}ball.x=W/2;ball.y=H/2;ball.vx=ball.vy=0;player.x=245;player.y=H/2;r.x=W*.72;r.y=H/2;
+   if(Math.abs(ball.y-H/2)<78){if(ball.x>W/2){world.scoreA++;award(400);sparks(ball.x,ball.y,T.accent,28)}else{world.scoreB++;hp=Math.max(0,hp-22)}ball.x=W/2;ball.y=H/2;ball.vx=ball.vy=0;player.x=245;player.y=H/2;r.x=W*.72;r.y=H/2;
    }else{ball.x=clamp(ball.x,46,W-46);ball.vx*=-.78}
   }
   if(world.scoreA>=world.target||world.clock<=0&&world.scoreA>world.scoreB)advance();else if(world.scoreB>=3||world.clock<=0)end(false);
  }else{
   world.battery-=dt;if(world.battery<0){hp=Math.max(0,hp-dt*7);if(hp<=0)end(false)}
   let rot=(down('d','arrowright')?1:0)-(down('a','arrowleft')?1:0);player.angle+=rot*dt*2.25;
-  let f=(down('w','arrowup')?1:0)-(down('s','arrowdown')?1:0),s=(down('e')?1:0)-(down('q')?1:0),dx=(Math.cos(player.angle)*f-Math.sin(player.angle)*s)*dt*2.25,dy=(Math.sin(player.angle)*f+Math.cos(player.angle)*s)*dt*2.25;
+  let f=(down('w','arrowup')?1:0)-(down('s','arrowdown')?1:0),s=(down('e')?1:0)-(down('q')?1:0),dx=(Math.cos(player.angle)*f-Math.sin(player.angle)*s)*dt*2.25*speedFactor(),dy=(Math.sin(player.angle)*f+Math.cos(player.angle)*s)*dt*2.25*speedFactor();
   const walk=(x,y)=>[[x-.16,y-.16],[x+.16,y-.16],[x-.16,y+.16],[x+.16,y+.16]].every(([a,b])=>world.grid[Math.floor(b)]?.[Math.floor(a)]===0);
   if(walk(player.x+dx,player.y))player.x+=dx;if(walk(player.x,player.y+dy))player.y+=dy;
-  for(let i of items)if(!i.got&&dist(i,player)<.40){i.got=true;world.collected++;score+=200;world.battery+=20}
+  for(let i of items)if(!i.got&&dist(i,player)<.40){i.got=true;world.collected++;award(200);world.battery+=20}
   if(world.collected>=world.required&&dist(world.exit,player)<.45)advance();
  }
 }
