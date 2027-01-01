@@ -58,6 +58,38 @@ function playtest(steps,motion){
   return {summary:'Movement, drawing, scoring, winning and losing passed the simulation.'}
  }catch(e){return {path,problem:String(e.message||e).slice(0,180)}}
 }
+// This runs inside the isolated worker, never in the editor context.
+function testVisual(){
+ let path='src/game.js';
+ try{
+  const s=startGame();
+  if(!s||typeof s!=='object')throw Error('startGame must return an object.');
+  const ctx=new OffscreenCanvas(960,540).getContext('2d');
+  const a=createPaint(ctx);
+  let frames=0,painted=false,previous=JSON.stringify(s),changed=false;
+  for(let i=0;i<121;i++){
+   if(i%30===0){
+    path='src/scene.js';const before=JSON.stringify(s);
+    ctx.save();ctx.beginPath();draw(ctx,s,a,i/60);ctx.restore();
+    if(JSON.stringify(s)!==before)throw Error('draw must not change s, movement belongs in update.');
+    if(!painted){
+     const pixels=new Uint32Array(ctx.getImageData(0,0,960,540).data.buffer);
+     for(let j=0;j<pixels.length;j+=23)if(pixels[j]!==pixels[0]){painted=true;break}
+    }
+   }
+   if(s.status==='won'||s.status==='lost')break;
+   path='src/game.js';
+   update(s,{left:i>60,right:i<=60,up:i<30,down:i>=30&&i<50,space:i%45<15,tap:i%45===0});frames++;
+   if(!changed)changed=JSON.stringify(s)!==previous;
+   for(const v of Object.values(s))if(typeof v==='number'&&!Number.isFinite(v))throw Error('A position or counter became invalid.');
+  }
+  if(!changed)throw Error('The game state never changed. Mutate s in update(s,k).');
+  if(frames<30)throw Error('Game ended in '+frames+' frames. Check comparisons. Only count points or damage once the target reaches the player. Start with a clear path.');
+  path='src/scene.js';
+  if(!painted)throw Error('The scene is blank. Draw visible objects in draw(ctx,s,a,t).');
+  return {summary:'The game drew a scene and ran for '+frames+' test frames.'}
+ }catch(e){return {path,problem:String(e.message||e).slice(0,180)}}
+}
 function isolate(code){
  const url=URL.createObjectURL(new Blob([code],{type:'text/javascript'}));
  const send=result=>{worker.terminate();URL.revokeObjectURL(url);parent.postMessage(result,'*')};
@@ -79,7 +111,8 @@ export function checkGame(plan,files){
   const timer=setTimeout(()=>finish({problem:'The simulation timed out. Review the code before playing.'}),4500);
   window.addEventListener('message',receive);
   const steps=plan.steps.map(({file,key,name})=>({file,key,name}));
-  const code=steps.map(s=>files[s.file]).join('\n')+'\nself.postMessage(('+playtest.toString()+')('+JSON.stringify(steps)+','+JSON.stringify(plan.motion||null)+'));';
+  const code=plan.visual?[files['painting.js'],...steps.map(s=>files[s.file]),'self.postMessage(('+testVisual.toString()+')());'].join('\n'):
+    steps.map(s=>files[s.file]).join('\n')+'\nself.postMessage(('+playtest.toString()+')('+JSON.stringify(steps)+','+JSON.stringify(plan.motion||null)+'));';
   iframe.srcdoc='<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; connect-src \'none\'; script-src \'unsafe-inline\'; worker-src blob:; base-uri \'none\'"><script>('+isolate.toString()+')('+JSON.stringify(code).replace(/</g,'\\u003c')+');<\/script>';
   document.body.append(iframe);
  })

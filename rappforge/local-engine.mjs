@@ -19,20 +19,21 @@ export class LocalEngine{
   this.emit('progress',{stage:'initialize',device:'native',message:'Connecting to your PC…'});
   const json=await (await this.call('v1/models')).json();
   const model=json?.data?.[0]?.id;
-  if(!/^rappforge-(tiny|balanced)$/.test(model))throw Error('Start the official RappForge Local launcher first.');
+  if(!/^rappforge-(tiny|balanced|ministral)$/.test(model))throw Error('Start the official RappForge Local launcher first.');
   this.model=model;
   const check=await (await this.call('completion',{prompt:'1',n_predict:1,temperature:0,grammar:'root ::= [123]'})).json();
   if(!/^[123]$/.test(check.content?.trim()||''))throw Error('The local model did not complete its startup check.');
-  return {id:model.split('-')[1],device:'native',dtype:model==='rappforge-tiny'?'GGUF Q8':'GGUF Q2_K'}
+  const id=model.split('-')[1];
+  return {id,device:'native',dtype:{tiny:'GGUF Q8',balanced:'GGUF Q2_K',ministral:'GGUF Q4_K_M'}[id]}
  }
  async generate(data){
   if(!this.model)throw Error('Connect RappForge Local first.');
-  const raw=!!(data.raw||data.syntax),limit=Math.min(3072,data.maxTokens||256);
+  const raw=!data.artCode&&!!(data.raw||data.syntax),limit=Math.min(data.artCode?5000:3072,data.maxTokens||256);
   let grammar;
   if(data.syntax)grammar='root ::= '+data.syntax.map(g=>'('+g.map(v=>JSON.stringify(v)).join(' | ')+')').join(' ');
   else if(data.choices)grammar='root ::= '+data.choices.map(v=>JSON.stringify(String(v))).join(' | ');
   const options=raw?{prompt:data.raw||data.messages[0].content,n_predict:limit,stop:data.raw?['\n}','```']:undefined}:
-    {model:this.model,messages:data.messages,max_tokens:limit,stop:data.code?['</html>']:undefined};
+    {model:this.model,messages:data.messages,max_tokens:limit,stop:data.code&&!data.artCode?['</html>']:undefined};
   this.emit('generating',{chars:0,text:''});
   const res=await this.call(raw?'completion':'v1/chat/completions',{...options,temperature:0,grammar,cache_prompt:true,stream:true});
   const stream=res.body.pipeThrough(new TextDecoderStream()).getReader();
@@ -48,8 +49,8 @@ export class LocalEngine{
     if(item.error)throw Error('The model stopped unexpectedly. Try a shorter prompt.');
     text+=raw?(item.content||''):(item.choices?.[0]?.delta?.content||'');
     if(data.raw&&item.stopping_word==='\n}')text+='\n}';
-    if(data.code&&item.choices?.[0]?.finish_reason==='stop'&&/<html\b/i.test(text)&&/<\/body>/i.test(text)&&!/<\/html>/i.test(text))text+='</html>';
-    if(Date.now()-last>180){last=Date.now();this.emit('generating',{chars:text.length,text:data.code||data.raw||data.fileCode?text.slice(-12000):''})}
+    if(data.code&&!data.artCode&&item.choices?.[0]?.finish_reason==='stop'&&/<html\b/i.test(text)&&/<\/body>/i.test(text)&&!/<\/html>/i.test(text))text+='</html>';
+    if(Date.now()-last>180){last=Date.now();this.emit('generating',{chars:text.length,text:data.artCode?text:data.code||data.raw||data.fileCode?text.slice(-12000):''})}
    }
    if(done)break
   }

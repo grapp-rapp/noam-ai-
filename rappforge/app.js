@@ -1,11 +1,13 @@
+import {artPlan,artFiles,artRequest,artSource,artPrompts,toolkit} from './art-code.mjs?v=18';
+import {visualFiles} from './art-host.mjs?v=18';
 import {saveDraft,loadDraft,clearDraft} from './workspace-store.mjs?v=17';
-import {checkGame} from './quality-check.mjs?v=17';
+import {checkGame} from './quality-check.mjs?v=18';
 import {sessionModel} from './compact-model.mjs?v=17';
 import {bundleFiles,validateFiles,fileEditor} from './project-files.mjs?v=17';
 import {outline,requestFunction,functionSource,fileRequest,fileSource,creatorAnswer} from './project-gen.mjs?v=17';
 import {shellFiles} from './canvas-shell.mjs?v=17';
-import {LocalEngine} from './local-engine.mjs?v=17';
-import {otherModels,prepareBoth,prepareOne,importModel,modelURL,shelfStatus,shelfFile,clearShelf} from './model-shelf.mjs?v=17';
+import {LocalEngine} from './local-engine.mjs?v=18';
+import {otherModels,prepareBoth,prepareOne,importModel,modelURL,shelfStatus,shelfFile,clearShelf} from './model-shelf.mjs?v=18';
 import {skyPrompt,quickSky,skyRequest,describeSky,loadSky,skyHTML,editSky} from './sky-code.mjs?v=15';
 import {fastEdit} from './patch-code.mjs?v=15';
 import {classifyPrompt,basicMath} from './prompt-route.mjs?v=14';
@@ -13,7 +15,7 @@ import {parseStarter,compileStarter,extractHTML,reviewProgram,makePrompt,buildPr
 import {publishGitHub,publishVercel} from './publishing.mjs?v=17';
 import {makeZip} from './zip.mjs';
 import {getAccount,endAccount,cloudRequest} from './cloud-client.mjs?v=13';
-import {GGUFEngine,clearModelDownloads} from './gguf-engine.mjs?v=17';
+import {GGUFEngine,clearModelDownloads} from './gguf-engine.mjs?v=18';
 import {ruleRequest,ruleResult,fastChoicePrompt,fastChoiceResult,buildInstantPlan,availableRefinement,samePlan} from './fast-plan.mjs?v=15';
 const account=getAccount();
 if(!account)throw Error('Sign in first.');
@@ -148,7 +150,7 @@ function stash(o,partial=''){
  if(!o||o.edit||o.repairing)return;
  const single=o.mode==='ai';
  if(single?(!partial||!/<(?:html|!doctype)\b/i.test(partial)):(!o.plan||o.index>=o.total))return;
- const d=single?{single:true,brief:o.brief,index:0,total:1,partial,files:{}}:{brief:o.brief,index:o.index,files:{...o.files},partial,style:o.plan.style,model:o.planner,total:o.total};
+ const d=single?{single:true,brief:o.brief,index:0,total:1,partial,files:{}}:{brief:o.brief,index:o.index,files:{...o.files},partial,visual:!!o.plan.visual,style:o.plan.style,model:o.planner,total:o.total};
  liveDrafts.set(o.id,d);
  saveDraft(draftKey(o.id),d).catch(()=>{
   if(operation===o)$('draftWarning').hidden=false;
@@ -273,7 +275,8 @@ function startBackground(job){
  return true
 }
 function modelLabel(id){return otherModels[id]?.label||({custom:'Local GGUF',tiny:'Qwen 0.5B',balanced:'Qwen 1.5B'})[id]||'Local GGUF'}
-$('sceneStyle').onchange=()=>{$('styleName').textContent=$('sceneStyle').value==='auto'?'Scene':$('sceneStyle').selectedOptions[0].textContent};
+function artEnabled(){return activeModel?.id==='ministral'||(modelFile?.size===2147023008&&/ministral/i.test(modelFile.name))||$('sceneStyle').value==='art'}
+$('sceneStyle').onchange=syncEngine;
 function syncEngine(){
  const m=$('mode').value;
  const label=activeModel?(modelFile&&!shelfChoice&&activeModel.id!=='tiny'?'Local GGUF':modelLabel(activeModel.id)):loading?'Loading AI':'Set up AI';
@@ -281,10 +284,14 @@ function syncEngine(){
  $('topLed').style.background=activeModel?'#16a079':loading?'#e5932d':'#9eaba5';
  const options={project:['CodeXml','What game should we build?','Describe the game, controls and how to win…',current()?.files?'Choose a file in Code to edit it with AI.':'AI writes new JavaScript files. Choose a sample to see a detailed brief.'],instant:['Gamepad2','What do you want to build?','Describe a game or ask a question…',''],game:['Sparkles','What game should we make?','Describe a game and its goals…','Try “Build a jet game at night.” Play while local AI writes the flight rules.'],ai:['CodeXml','What should I code?','Describe a game, app or website…','AI writes a custom web page or edits your selected file.'],chat:['MessageSquare','What’s on your mind?','Ask a question…','']};
  const [icon,title,placeholder,hint]=options[m];
+ const visuals=artEnabled();
+ $('scratchDemos').href=visuals?'./projects?model=ministral':'./projects';
+ $('standardIdeas').hidden=visuals;$('visualIdeas').hidden=!visuals;
+ $('styleName').textContent=$('sceneStyle').value==='auto'?(visuals?'AI art':'Scene'):$('sceneStyle').selectedOptions[0].textContent;
  $('stylePicker').hidden=m!=='project';$('modeName').textContent=$('mode').selectedOptions[0].textContent;
  document.querySelector('.mode-icon').replaceChildren(svgIcon(icon));
  $('welcomeTitle').textContent=title;$('prompt').placeholder=placeholder;
- $('footnote').textContent=hint;
+ $('footnote').textContent=visuals&&m==='project'?(current()?.files?'Choose a file in Code or describe a change to the art or gameplay.':'Describe the look, controls and goal. AI writes the rules and draws the scene.'):hint;
  $('inspire').hidden=$('welcome').hidden||['chat','ai','project'].includes(m);$('scratchIdeas').hidden=$('welcome').hidden||m!=='project';
  buttons()
 }
@@ -399,7 +406,8 @@ for(const r of document.querySelectorAll('[name=model]'))r.onchange=()=>{
  $('otherEngines').open=['native','file','compat'].includes(r.value);
  $('licenseInfo').hidden=r.value!=='deepseek';
  const entry=otherModels[r.value];
- if(entry)$('extraModels').open=true;
+ $('artDetails').hidden=r.value!=='ministral';
+ if(entry)$('extraModels').open=r.value!=='ministral';
  $('modelSize').textContent=entry&&!shelfReady[r.value]?'Allow '+(entry.size*2/1e9).toFixed(2)+' GB free while saving. You can also use a downloaded file directly.':'';
  $('bothSetup').hidden=!!entry;
  $('loadModel').textContent=selectedLabel();
@@ -412,7 +420,7 @@ async function build(text){
  if(!attachment&&creatorAnswer(text)&&!(/^(create|write|build|make|code|add|edit)\b/i.test(text))){
   append('user',text);$('prompt').value='';append('assistant',creatorAnswer(text)+(activeModel?' Current model: '+modelLabel(activeModel.id)+'.':''),'RAPPFORGE');buttons();return
  }
- if(!pendingResume&&!attachment&&mode==='project'&&!current().files&&classifyPrompt(text,current().spec)==='chat'&&!/^(title|start):/im.test(text)){mode='instant';$('mode').value=mode;syncEngine()}
+ if(!pendingResume&&!attachment&&mode==='project'&&!artEnabled()&&!current().files&&classifyPrompt(text,current().spec)==='chat'&&!/^(title|start):/im.test(text)){mode='instant';$('mode').value=mode;syncEngine()}
  if(!pendingResume&&mode==='project'&&!current().files&&/\b(website|webpage|landing page|calculator|html page|click counter)\b/i.test(text)){mode='ai';$('mode').value=mode;syncEngine()}
  if(mode==='ai'&&current().files){mode='project';$('mode').value=mode;syncEngine()}
  const flight=!attachment&&['instant','game'].includes(mode)&&skyPrompt(text)&&classifyPrompt(text,current().spec)!=='chat';
@@ -583,7 +591,7 @@ function fileProgress(text){
 function nextFile(){
  const o=operation;
  if(!o||o.stopping)return;
- o.lastSave=0;o.prefix='';o.more=0;o.request=o.edit?o.edit:requestFunction(o.plan,o.plan.steps[o.index],o.files);
+ o.lastSave=0;o.prefix='';o.more=0;o.request=o.edit||(!o.plan.visual?requestFunction(o.plan,o.plan.steps[o.index],o.files):artRequest(o.plan,o.index,o.files));
  $('streamName').textContent=o.request.file;$('streamText').textContent='';lastGenerationEvent=Date.now();fileProgress('');
  liveCode(o.request.open||'',o.request.file);$('liveZip').hidden=false;stash(o);
  worker.postMessage({...o.request,range:undefined});
@@ -594,19 +602,29 @@ function beginProject(brief,p){
   const resume=pendingResume?.project===currentId&&pendingResume.draft.brief===brief?pendingResume.draft:null;
   pendingResume=null;$('recovery').hidden=true;
   if(resume){
-   plan=outline(brief,resume.model);plan.style=resume.style;
+   plan=resume.visual?artPlan(brief):outline(brief,resume.model);plan.style=resume.style;
    if(plan.steps.length!==resume.total)throw Error('The file plan has changed. Download the draft and start a new build.');
    files=validateFiles(resume.files);index=resume.index;
   }else
   if(p.files&&!/^\s*(?:title|start):/im.test(brief)&&!/^\s*(?:new game|start over|start from scratch)\b/i.test(brief)){
    files={...p.files};
    const target=Object.keys(files).find(f=>brief.includes(f))||
-    (view==='code'?editor.selected():null)||Object.keys(files).find(f=>/render/i.test(f)&&/color|appearance|look|draw|style|graphics/.test(brief))||
+    (view==='code'&&studioOpen?editor.selected():null)||
+    (files[artFiles[0]]&&files[artFiles[1]]?artFiles[/look|artwork|draw|colou?r|scene|light|shadow|style|graphic|background|appearance|visual|glow|particle/i.test(brief)?1:0]:null)||
+    Object.keys(files).find(f=>/render/i.test(f)&&/color|appearance|look|draw|style|graphics/.test(brief))||
     Object.keys(files).find(f=>/readInput/i.test(f)&&/move|control|arrows|key|speed/.test(brief))||
     Object.keys(files).find(f=>/update/i.test(f))||'index.html';
    edit=fileRequest(target,files,brief,errors,selectionInCode(target));
+   if(artFiles.includes(target)&&files['painting.js']){
+    edit.artCode=true;
+    edit.messages[0].content+=' This game uses startGame() and update(s,k) for rules and draw(ctx,s,a,t) for the scene. Keep their interfaces and existing state keys.';
+    if(target===artFiles[1])edit.messages[0].content+=' '+toolkit;
+   }
   }else{
-   plan=outline(brief,activeModel.id);plan.style=$('sceneStyle').value;files=shellFiles(plan);files['brief.txt']=brief;
+   const visual=artEnabled()&&!/^\s*start:/im.test(brief);
+   plan=visual?artPlan(brief):outline(brief,activeModel.id);
+   plan.style=$('sceneStyle').value;
+   files=visual?visualFiles(plan):shellFiles(plan);files['brief.txt']=brief;
    if(plan.motion)files['plan.txt']=plan.motion.outline;
   }
   Object.assign(operation,{edit,files,plan,index,planner:resume?resume.model:activeModel.id,total:edit?1:plan.steps.length,retries:0});
@@ -624,29 +642,47 @@ async function receiveCode(text){
  try{
   const path=o.request.file;
   if(o.prefix)text=o.prefix+text;
-  if(!o.edit&&!text.trimEnd().endsWith('}')&&!text.includes('```')&&o.more<2&&text.length>50){
+  if(!o.edit&&!o.plan.visual&&!text.trimEnd().endsWith('}')&&!text.includes('```')&&o.more<2&&text.length>50){
    o.prefix=text;o.more++;lastGenerationEvent=Date.now();
    stash(o,o.request.open+text);
    worker.postMessage({...o.request,raw:o.request.raw+text.slice(-3800),maxTokens:360});
    return
   }
-  o.files[path]=o.edit?fileSource(o.request,text):functionSource(o.request,text);
+  o.files[path]=o.edit?fileSource(o.request,text):o.plan.visual?artSource(o.index,text,o.plan):functionSource(o.request,text);
+  if(o.plan?.visual&&o.index===0&&o.repairing){
+   o.repairing=false;o.retries=0;delete o.files[artFiles[1]];
+  }
   if(!o.repairing&&++o.index<o.total){o.retries=0;nextFile();return}
   let test=null;
-  if(!o.edit){
+  const visualEdit=o.edit&&artFiles.includes(path)&&o.files['painting.js']&&artFiles.every(f=>o.files[f]);
+  if(!o.edit||visualEdit){
    o.testing=true;$('streamBox').hidden=true;showProgress('Testing the generated game…');
-   test=await checkGame(o.plan,o.files);
+   test=await checkGame(visualEdit?artPlan(o.files['brief.txt']||'Game'):o.plan,o.files);
    if(operation!==o)return;
    o.testing=false;
    if(o.stopping){append('assistant','Stopped. Your previous files are unchanged.','AI PROJECT');finishBuild();return}
-   if(test.problem&&test.path&&!o.repairing){
+   if(!o.edit&&test.problem&&test.path&&!o.repairing&&!o.didRepair){
+    o.didRepair=true;
     o.prefix='';o.more=0;o.repairing=true;o.index=o.plan.steps.findIndex(x=>x.file===test.path);o.retries=1;
     const step=o.plan.steps[o.index];
+    if(o.plan.visual){
+     o.request=artRequest(o.plan,o.index,o.files,test.problem);lastGenerationEvent=Date.now();
+     liveCode('',test.path);showProgress('Redrawing '+test.path+'…');worker.postMessage(o.request);return
+    }
     const req=requestFunction(o.plan,step,o.files);
     o.request={...req,raw:'// Fix the JS function. '+test.problem.replace(/[\r\n]/g,' ')+'\n'+req.raw};
     lastGenerationEvent=Date.now();$('streamText').textContent='';showProgress('Retrying '+test.path+'…');
     worker.postMessage(o.request);return
    }
+  }
+  if(test?.problem&&(o.plan?.visual||visualEdit)){
+   // Never auto-launch a failed visual build, particularly a worker timeout.
+   if(!o.edit){
+    o.index=Math.max(0,artFiles.indexOf(test.path));o.repairing=false;
+    stash(o)
+   }
+   append('assistant',test.problem+' '+(o.edit?'Kept your previous files. Try a smaller edit.':'Preview paused. Download the draft, or use Resume to try again.'),'AI PROJECT · CHECK FAILED',true);
+   finishBuild();return
   }
   if(o.id!==currentId)throw Error('The selected project changed.');
   const html=bundleFiles(o.files),count=Object.keys(o.files).length;
@@ -658,7 +694,10 @@ async function receiveCode(text){
   }else append('assistant',o.edit?'Updated '+path+' in '+sec+'s. Check the preview or undo the change.':'The model wrote '+o.total+' JavaScript files in '+sec+'s. '+(test?.summary||'')+' Press Launch to play or download all '+count+' files as a ZIP.','AI PROJECT · LOCAL');
   if(!o.edit)dropDraft(o.id);finishBuild();syncEngine()
  }catch(e){
-  if(!o.edit&&o.index<o.total&&o.retries++===0){
+  if(o.plan?.visual&&o.index<o.total&&o.retries++===0){
+   o.request=artRequest(o.plan,o.index,o.files,e.message);lastGenerationEvent=Date.now();liveCode('',o.request.file);worker.postMessage(o.request);return
+  }
+  if(!o.edit&&!o.plan?.visual&&o.index<o.total&&o.retries++===0){
    o.prefix='';o.more=0;o.request={...o.request,raw:'// Complete one short function. Use plain JavaScript only.\n'+o.request.raw};
    worker.postMessage(o.request);return
   }
@@ -769,11 +808,19 @@ async function initChoices(){
  if(params.get('quick')==='1'&&!loading&&!activeModel){settings();$('quickLoad').focus()}
 }
 async function fillBrief(id){
+ if(id==='ministral'&&!busy){
+  $('sceneStyle').value='art';
+  document.querySelector('[data-art="0"]').click();return
+ }
  if(busy||!['tiny','balanced','granite','deepseek','smollm'].includes(id))return;
  const {runs}=await import('./project-runs.mjs?v=17');
  if(busy)return;
  $('mode').value='project';syncEngine();$('prompt').value=runs[id].brief;buttons();$('prompt').focus();$('prompt').scrollTop=0
 }
+document.querySelectorAll('[data-art]').forEach(b=>b.onclick=()=>{
+ if(busy)return;
+ $('mode').value='project';$('prompt').value=artPrompts[Number(b.dataset.art)];syncEngine();$('prompt').focus()
+});
 document.querySelectorAll('[data-brief]').forEach(b=>b.onclick=()=>fillBrief(b.dataset.brief));
 if(account.provider==='google'){
  const input=$('deletePassword');

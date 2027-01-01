@@ -6,12 +6,13 @@ import vm from 'node:vm';
 const source=readFileSync('model-shelf.mjs','utf8');
 const pinned=vm.runInNewContext(source.replaceAll('export ','')+'\nMODELS');
 const launcher=readFileSync('RappForge-Local.cmd','utf8');
-for(const m of [pinned.tiny,pinned.balanced]){
+for(const m of [pinned.tiny,pinned.balanced,pinned.ministral]){
  assert.ok(launcher.includes(m.url));
  assert.ok(launcher.includes(String(m.size)));
 }
 assert.ok(readFileSync('gguf-engine.mjs','utf8').includes(pinned.balanced.name));
-for(const id of ['deepseek','smollm','granite']){
+assert.ok(launcher.includes(pinned.ministral.sha256));
+for(const id of ['deepseek','smollm','granite','ministral']){
  assert.match(pinned[id].url,/^https:\/\/huggingface\.co\/[^ ]+\/resolve\/[a-f0-9]{40}\/[^ ]+\.gguf$/);
  assert.match(pinned[id].blockDigest,/^[a-f0-9]{64}$/);
 }

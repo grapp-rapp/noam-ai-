@@ -42,7 +42,7 @@ footer{font-size:13px;flex-wrap:wrap;border-top:1px solid #253040;margin-top:4vh
 <body>
 <header>
 <a class="brand" href="./"><img src="./icon.svg" width="32" height="32" alt="">RappForge AI</a>
-<nav aria-label="Play another game"><a id="deepseek" href="?model=deepseek">DeepSeek</a><a id="granite" href="?model=granite">Granite</a><a id="smollm" href="?model=smollm">SmolLM2</a><a id="tiny" href="?model=tiny">Starlit Catch</a><a id="balanced" href="?model=balanced">Prism Drift</a></nav>
+<nav aria-label="Play another game"><a id="ministral" href="?model=ministral">Ministral</a><a id="deepseek" href="?model=deepseek">DeepSeek</a><a id="granite" href="?model=granite">Granite</a><a id="smollm" href="?model=smollm">SmolLM2</a><a id="tiny" href="?model=tiny">Starlit Catch</a><a id="balanced" href="?model=balanced">Prism Drift</a></nav>
 </header>
 <main>
 <article><iframe title="Playable game" sandbox="allow-scripts"></iframe></article>
@@ -50,15 +50,15 @@ footer{font-size:13px;flex-wrap:wrap;border-top:1px solid #253040;margin-top:4vh
 <strong id="model"></strong>
 <h1></h1>
 <p id="guide"></p>
-<section><button id="zip">Download ZIP</button><a class="action" id="remix">Use this brief ↗</a></section>
+<section><button id="zip">Download ZIP</button><a class="action" id="remix">Try this prompt ↗</a></section>
 <details>
 <summary>Read the brief and source</summary>
 <select id="file" aria-label="Project file"></select>
 <pre tabindex="0"></pre>
 </details>
 <p id="result"></p>
-<p>RappForge supplies the canvas, artwork, controls, menus and game loop. The model wrote the JavaScript functions in src/.</p>
-<p>These are saved runs. DeepSeek, Granite and SmolLM2 used the same star-catching request. SmolLM2 needed more explicit movement and scoring instructions. Times exclude setup and earlier attempts. Your device may take longer.</p>
+<p id="credits">RappForge supplies the canvas, artwork, controls, menus and game loop. The model wrote the JavaScript functions in src/.</p>
+<p id="notes">These are saved runs. DeepSeek, Granite and SmolLM2 used the same star-catching request. SmolLM2 needed more explicit movement and scoring instructions. Times exclude setup and earlier attempts. Your device may take longer.</p>
 </aside>
 </main>
 <footer><span>RappForge AI · Created by Noam Rapp</span><a href="./">Open the studio ↗</a></footer>
@@ -71,13 +71,26 @@ import {buildPreview} from './engine.mjs?v=17';
 import {makeZip} from './zip.mjs';
 const $=sel=>document.querySelector(sel);
 const choice=new URLSearchParams(location.search).get('model');
-const id=Object.hasOwn(runs,choice)?choice:'tiny';
-const demo=runs[id],plan=outline(demo.brief,id),files=shellFiles(plan);
-files['brief.txt']=demo.brief;
-if(plan.motion)files['plan.txt']=plan.motion.outline;
-for(const part of plan.steps){
- const req=requestFunction(plan,part,files);
- files[part.file]=functionSource(req,demo.out.find(x=>x.file===part.file).text);
+const visual=choice==='ministral';
+const id=visual||Object.hasOwn(runs,choice)?choice:'tiny';
+let demo,plan,files;
+if(visual){
+ const {saved}=await import('./visual-run.mjs?v=18');
+ const {visualFiles}=await import('./art-host.mjs?v=18');
+ demo=saved;plan=demo.plan;
+ files={...visualFiles(plan),...demo.files};
+ files['brief.txt']+='\n\nFollow-up in src/game.js\n'+demo.instruction;
+ plan.guide='Use ↑ and ↓ to dodge comets. Survive 10 passes before you lose 3 lives.';
+ $('#credits').textContent='Ministral wrote the controls, movement, collisions and drawing code. RappForge supplies the drawing library, menus and game loop.';
+ $('#notes').textContent='This saved game took several attempts. The model needed a follow-up edit to correct the collision check. Your results and speed will vary.';
+}else{
+ demo=runs[id];plan=outline(demo.brief,id);files=shellFiles(plan);
+ files['brief.txt']=demo.brief;
+ if(plan.motion)files['plan.txt']=plan.motion.outline;
+ for(const part of plan.steps){
+  const req=requestFunction(plan,part,files);
+  files[part.file]=functionSource(req,demo.out.find(x=>x.file===part.file).text);
+ }
 }
 $('#'+id).setAttribute('aria-current','page');
 document.title=plan.title+' · RappForge AI';
@@ -86,8 +99,8 @@ $('iframe').srcdoc=buildPreview(bundleFiles(files),'demo');
 $('h1').textContent=plan.title;
 $('#model').textContent=demo.model;
 $('#guide').textContent=plan.guide;
-$('#result').textContent=demo.model+' wrote '+demo.out.length+' JavaScript function bodies in '+demo.seconds+' seconds on a test CPU using llama.cpp. The ZIP contains '+Object.keys(files).length+' files. Extract it and open index.html to play offline.';
-$('#remix').href='./?brief='+id+(['deepseek','smollm','granite'].includes(id)&&location.protocol==='https:'?'&models=1&pick='+id:'');
+$('#result').textContent=visual?'This project runs locally. The ZIP includes both generated files, the brief and everything you need to play offline.':demo.model+' wrote '+demo.out.length+' JavaScript function bodies in '+demo.seconds+' seconds on a test CPU using llama.cpp. The ZIP contains '+Object.keys(files).length+' files. Extract it and open index.html to play offline.';
+$('#remix').href='./?brief='+id+(['deepseek','smollm','granite','ministral'].includes(id)&&location.protocol==='https:'?'&models=1&pick='+id:'');
 const selector=$('#file');
 for(const path of ['brief.txt',...plan.steps.map(p=>p.file),...Object.keys(files).filter(p=>p!=='brief.txt'&&!p.startsWith('src/'))])selector.add(new Option(path,path));
 selector.onchange=()=>{$('pre').textContent=files[selector.value];$('pre').scrollTop=0};

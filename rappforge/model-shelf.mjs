@@ -17,6 +17,14 @@ const MODELS={
  }
 };
 export const otherModels={
+ "ministral": {
+  "label": "Ministral 3 3B",
+  "size": 2147023008,
+  "url": "https://huggingface.co/mistralai/Ministral-3-3B-Instruct-2512-GGUF/resolve/eb599d408350ea2bb60452cb86be7c7b2fc28227/Ministral-3-3B-Instruct-2512-Q4_K_M.gguf",
+  "name": "rappforge-ministral-3-3b-instruct-2512-q4_k_m.gguf",
+  "sha256": "9ed150d4367e68df0ac8e1540f6ddc65b42d0ee26378329d1ecbca60f93fc5f8",
+  "blockDigest": "9fd825a145f9fe73fcf31089cd635cd5bf67e6b0b84ee8dce2633f740e889b39"
+},
  "deepseek": {
   "label": "DeepSeek Coder 1.3B",
   "size": 873455136,

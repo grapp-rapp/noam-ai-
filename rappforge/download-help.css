@@ -55,3 +55,10 @@
 #codeTab #saveSelected,#codeTab #copyCode{flex-shrink:0;padding:5px 9px;font-size:12px}
 #settings>.model-actions{position:sticky;bottom:-26px;z-index:2;background:white;box-shadow:0 -7px 10px -9px #1f4c3c45;padding:10px 0}
 @media(max-width:650px){#settings>.model-actions{bottom:-20px}}
+
+#artChoice{margin-top:12px}
+#artChoice .model-row:has(input:checked){border-color:#38a78c;background:#edf9f5}
+#artDetails{padding:1px 9px 3px}
+#artDetails p{font-size:12px;margin-top:9px}
+#artDetails a{color:#087461;text-decoration:underline;font-weight:650}
+#artDetails[hidden],.brief-grid[hidden]{display:none!important}

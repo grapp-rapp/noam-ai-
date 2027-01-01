@@ -1,10 +1,20 @@
-# RappForge AI 8.0
+# RappForge AI 8.1
 
 Created by Noam Rapp. RappForge is AI. It can make mistakes.
 
 [Open the studio](https://rappforge-game-lab.vercel.app/) · [Install on Windows](https://rappforge-game-lab.vercel.app/?install=1)
 
 Sign in with your RappForge username. Guest mode stores projects in this browser under a separate identity. Guest projects are never automatically uploaded. Use Download and Import HTML to move a program. Account sync supports up to 12 projects and 3.5 MB. Wait for “Synced to cloud” before moving to another device. Under Account, refresh sync to compare conflicts. This version has no email recovery.
+
+## Make a game with AI art
+1. [Open Ministral setup](https://rappforge-game-lab.vercel.app/?models=1&pick=ministral). Choose guest or sign in. Click **Save & start Ministral 3 3B**. For more speed on Windows, use [the PC runner](https://rappforge-game-lab.vercel.app/?local=1) instead and choose option 3. Each method stores a separate copy.
+2. Open a new **AI project**. Try Starwake or describe your own objective, controls, risks and win condition. For additional detail put art direction on a separate line starting with `Art:`. Pick a palette, a background and the appearance of the main characters.
+3. The model writes the rules and motion in `src/game.js`, then reads that output to write the drawing code in `src/scene.js`. It can use a shared 2D canvas library for gradients, glowing lights, stars, hills, skylines, trails and particles. The runtime handles controls, menus, score display, timing, touch and pause. RappForge supplies neither file from an example game.
+4. A sandbox checks startup, drawing and state changes, and can request a rewrite. It cannot certify the rules or graphics. Try **Launch**, test the controls, and request changes to a particular file. Use **Download ZIP** to keep the project. A large prompt may exceed the local context. Split complex games into smaller edits.
+
+[Try Starwake before downloading](https://rappforge-game-lab.vercel.app/projects?model=ministral). This is a saved run, with the model’s follow-up correction to a reversed comparison. You can inspect the original instructions, both scripts and the shared drawing library on that page. It took several prompt iterations to get a working result.
+
+This mode is automatic for Ministral in a new AI project. You can also try **Scene → AI art** with another model. A PC CPU can take minutes per game. In-browser CPU generation can be considerably slower. This feature targets stylized 2D games.
 
 ## Build a game across multiple files
 
@@ -45,6 +55,7 @@ Local inference has no RappForge daily request quota and uses no paid API. Brows
 
 | Model | File | Typical use |
 | --- | ---: | --- |
+| Ministral 3 3B Instruct 2512 Q4_K_M | 2.15 GB | AI game and scene programming |
 | DeepSeek Coder 1.3B | 874 MB | Programming. It can decline general questions. |
 | SmolLM2 1.7B | 1.06 GB | Chat and short snippets |
 | IBM Granite 3.3 2B | 1.55 GB | Chat and code on a larger PC |
@@ -68,7 +79,7 @@ The studio opens directly in a browser tab. For a separate window, choose Instal
 
 ### Optional Windows CPU runner
 
-Use this instead of browser storage if you want the native CPU path. [Download the Windows launcher](https://rappforge-game-lab.vercel.app/RappForge-Local.cmd) on Windows 10 or 11 x64. Review the script before running. Choose 1 or 2. The script downloads and verifies the selected model and a pinned llama.cpp package, starts a local server on 127.0.0.1 and opens the studio. Paste the temporary key from the launcher only into **Windows runner** in RappForge. Click **Connect to PC** and keep the launcher open. If asked, permit local network access for the studio to reach the runner. Close the window to stop it. Delete the RappForgeLocal folder in Local AppData to remove the files. The browser and runner use separate storage. Installing both duplicates weights. The launcher was syntax checked and the native backend was tested under Linux. Windows itself has not been tested.
+Use this instead of browser storage if you want the native CPU path. [Download the Windows launcher](https://rappforge-game-lab.vercel.app/RappForge-Local.cmd) on Windows 10 or 11 x64. Review the script before running. Choose 3 for Ministral, or 1 or 2 for smaller models. The script downloads and verifies the selected model and a pinned llama.cpp package, starts a local server on 127.0.0.1 and opens the studio. Paste the temporary key from the launcher only into **Windows runner** in RappForge. Click **Connect to PC** and keep the launcher open. If asked, permit local network access for the studio to reach the runner. Close the window to stop it. Delete the RappForgeLocal folder in Local AppData to remove the files. The browser and runner use separate storage. Installing both duplicates weights. The launcher was syntax checked and the native backend was tested under Linux. Windows itself has not been tested.
 
 ## Publishing and development
 

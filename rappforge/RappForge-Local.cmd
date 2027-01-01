@@ -7,18 +7,20 @@ echo  RappForge local AI  -  Windows 10 or 11, Intel or AMD 64-bit
 echo.
 echo  1. Qwen Coder 0.5B  -  676 MB  -  faster
 echo  2. Qwen Coder 1.5B  -  753 MB  -  larger model
+echo  3. Ministral 3 3B  -  2.15 GB  -  graphics and game code
 echo  Q. Quit
 echo.
 echo  First run downloads your choice from Hugging Face and a 28 MB
 echo  CPU runtime from GitHub. Official files beside this launcher
-echo  are reused. All files are checked first. Allow 1 GB of free space.
+echo  are reused. All files are checked first.
+echo  Allow 1 GB free for 1 or 2, or 3 GB free for 3.
 echo  If interrupted, reopen this launcher and pick the same number.
 echo  Files are saved in "%LOCALAPPDATA%\RappForgeLocal".
 echo.
-"%SystemRoot%\System32\choice.exe" /C 12Q /N /M "Choose 1, 2 or Q  "
-if errorlevel 3 exit /b
+"%SystemRoot%\System32\choice.exe" /C 123Q /N /M "Choose 1, 2, 3 or Q  "
+if errorlevel 4 exit /b
 if not errorlevel 1 exit /b
-if errorlevel 2 (set "RF_MODEL=balanced") else (set "RF_MODEL=tiny")
+if errorlevel 3 (set "RF_MODEL=ministral") else if errorlevel 2 (set "RF_MODEL=balanced") else (set "RF_MODEL=tiny")
 echo.
 "%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" -NoLogo -NoProfile -NonInteractive -Command ^
  "$ErrorActionPreference='Stop'; $ProgressPreference='SilentlyContinue';" ^
@@ -71,6 +73,8 @@ echo.
  " Get-Verified 'llama-b13880.zip' 'https://github.com/ggml-org/llama.cpp/releases/download/b13880/llama-b13880-bin-win-cpu-x64.zip' 27845554 '7e68d505477f6389defca1a1108e3e2c513cdbce4ac6589070062e284c3c24f0';" ^
  " if ($kind -eq 'tiny') {" ^
  "  Get-Verified 'tiny.gguf' 'https://huggingface.co/Qwen/Qwen2.5-Coder-0.5B-Instruct-GGUF/resolve/ebb2015119c907b064c512bf053e945850b5875f/qwen2.5-coder-0.5b-instruct-q8_0.gguf' 675710848 'e1a77721fa97d412f121878223eec81fb4ae6f271e18f922d746711f67b344d1'" ^
+ " } elseif ($kind -eq 'ministral') {" ^
+ "  Get-Verified 'ministral.gguf' 'https://huggingface.co/mistralai/Ministral-3-3B-Instruct-2512-GGUF/resolve/eb599d408350ea2bb60452cb86be7c7b2fc28227/Ministral-3-3B-Instruct-2512-Q4_K_M.gguf' 2147023008 '9ed150d4367e68df0ac8e1540f6ddc65b42d0ee26378329d1ecbca60f93fc5f8'" ^
  " } else {" ^
  "  Get-Verified 'balanced.gguf' 'https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct-GGUF/resolve/f86cb2c1fa58255f8052cc32aeede1b7482d4361/qwen2.5-coder-1.5b-instruct-q2_k.gguf' 752880192 '3ec56d48cc5acdb93c4323f0d01a3b5db0c73c54fe71831199223720d37f6fcd'" ^
  " };" ^
