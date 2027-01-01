@@ -1,10 +1,19 @@
-# RappForge AI 8.1
+# RappForge AI 8.2
 
 Created by Noam Rapp. RappForge is AI. It can make mistakes.
 
 [Open the studio](https://rappforge-game-lab.vercel.app/) · [Install on Windows](https://rappforge-game-lab.vercel.app/?install=1)
 
 Sign in with your RappForge username. Guest mode stores projects in this browser under a separate identity. Guest projects are never automatically uploaded. Use Download and Import HTML to move a program. Account sync supports up to 12 projects and 3.5 MB. Wait for “Synced to cloud” before moving to another device. Under Account, refresh sync to compare conflicts. This version has no email recovery.
+
+## 3D studio
+
+- [Play Sunflight](https://rappforge-game-lab.vercel.app/coast?model=qwen). Qwen2.5 Coder 1.5B Instruct Q2_K wrote two scripts from a detailed set of instructions. Use Download code to inspect both files and the original brief. The studio supplies the rendering engine, original meshes, controls, menu and game loop. The saved output is only used by the sample viewer.
+- [Build a 3D game](https://rappforge-game-lab.vercel.app/?studio=3d). Sign in or choose guest, then select **AI project** and **3D world**. Describe the game rules and controls. The **Sunflight** prompt is a tested starting point. When asked to select a model use Qwen Coder 1.5B. The model runs locally and output can vary. Quality checks verify startup and some scene commands. Test the actual objective and controls before sharing.
+- [Play with no AI](https://rappforge-game-lab.vercel.app/coast). Choose one of five flight and driving environments. These editable starters run directly. In the studio choose **Create in 3D**, type a theme, then click **Play an instant 3D starter**. This mode uses the local flight or driving engine.
+- The 3D renderer uses WebGL with a simplified software fallback. It supports moving terrain, lighting, ocean reflections, roads, effects and seven original meshes. The local model can place them and control the game, using a limited JavaScript scene API. This feature targets small stylized 3D games.
+- Downloads can resume across reloads. With limited browser storage, verified blocks are retained without making a second copy. If downloading fails, use the direct model link in the error panel and open the downloaded GGUF from disk. Always keep the original file. Avoid private browsing when saving a model. Some networks block model hosts entirely.
+- The separate RappForge 3D Offline Windows archive includes Qwen and a local CPU engine. Extract the entire ZIP and double-click RappForge-Offline.exe. It works without an account, API key or model download and keeps projects in the local browser. See the included README file.
 
 ## Make a game with AI art
 1. [Open Ministral setup](https://rappforge-game-lab.vercel.app/?models=1&pick=ministral). Choose guest or sign in. Click **Save & start Ministral 3 3B**. For more speed on Windows, use [the PC runner](https://rappforge-game-lab.vercel.app/?local=1) instead and choose option 3. Each method stores a separate copy.

@@ -12,8 +12,9 @@ for(const m of [pinned.tiny,pinned.balanced,pinned.ministral]){
 }
 assert.ok(readFileSync('gguf-engine.mjs','utf8').includes(pinned.balanced.name));
 assert.ok(launcher.includes(pinned.ministral.sha256));
-for(const id of ['deepseek','smollm','granite','ministral']){
+for(const id of Object.keys(pinned)){
  assert.match(pinned[id].url,/^https:\/\/huggingface\.co\/[^ ]+\/resolve\/[a-f0-9]{40}\/[^ ]+\.gguf$/);
+ assert.match(pinned[id].sha256,/^[a-f0-9]{64}$/);
  assert.match(pinned[id].blockDigest,/^[a-f0-9]{64}$/);
 }
 const fixtures={
@@ -28,7 +29,7 @@ function expected(bytes){
 }
 const files=new Map([['personal.gguf',new File(['mine'],'personal.gguf')]]);
 const missing=()=>new DOMException('Not found','NotFoundError');
-let quota=1e9,denyWrite=false,requests=[],server=fixtures,respond;
+let quota=1e9,denyWrite=false,denyMerge=false,requests=[],calls=[],server=fixtures,respond;
 function directory(folder=''){
  return {
   async getDirectoryHandle(name){
@@ -42,7 +43,7 @@ function directory(folder=''){
     async createWritable(){
      const blocks=[];
      return {
-      async write(b){if(denyWrite)throw new DOMException('Disk full','QuotaExceededError');blocks.push(Buffer.from(b))},
+      async write(b){if(denyWrite||denyMerge&&name.endsWith('.gguf'))throw new DOMException('Disk full','QuotaExceededError');blocks.push(Buffer.from(b))},
       async close(){files.set(path,new File(blocks,name))},
       async abort(){blocks.length=0}
      };
@@ -72,15 +73,21 @@ function reply(data,start=0,ignoreRange=false){
  }),n?{status:206,headers:{'Content-Range':'bytes '+n+'-'+(data.length-1)+'/'+data.length}}:{});
 }
 const scope=vm.createContext({
- navigator,AbortController,crypto:webcrypto,setTimeout,clearTimeout,
+ navigator,AbortController,crypto:webcrypto,setTimeout,clearTimeout,File,
  async fetch(url,options){
   assert.equal(options.credentials,'omit');
-  const id=url===pinned.tiny.url?'tiny':'balanced';
-  assert.equal(url,pinned[id].url);
-  const start=Number(options.headers.Range?.match(/^bytes=(\d+)-$/)?.[1]||0);
+  assert.equal(options.cache,'no-store');
+  assert.equal(options.referrerPolicy,'no-referrer');
+  const target=url.split('?')[0];
+  const id=target===pinned.tiny.url?'tiny':'balanced';
+  assert.equal(target,pinned[id].url);
+  const range=options.headers.Range?.match(/^bytes=(\d+)-(\d+)$/);
+  if(options.headers.Range)assert.ok(range);
+  const start=Number(range?.[1]||0);
+  calls.push({url,range:options.headers.Range});
   requests.push([id,start]);
   const data=server[id];
-  if(respond)return respond(data,start,options.signal);
+  if(respond)return respond(data,start,options.signal,range);
   if(!data)return new Response('offline',{status:503});
   return reply(data,start);
  }
@@ -93,8 +100,9 @@ for(const [id,m] of Object.entries(pinned)){
 }
 const moduleText=code+'\n({prepareBoth,prepareOne,importModel,modelURL,shelfStatus,shelfFile,clearShelf})';
 const {prepareBoth,prepareOne,importModel,modelURL,shelfFile,shelfStatus,clearShelf}=vm.runInContext(moduleText,scope);
+const restart=()=>vm.runInNewContext(moduleText,{navigator,AbortController,crypto:webcrypto,setTimeout,clearTimeout,File,fetch:scope.fetch});
 const status=async()=>({...await shelfStatus()});
-const reset=async()=>{await clearShelf();server=fixtures;respond=null;requests=[]};
+const reset=async()=>{await clearShelf();server=fixtures;respond=null;requests=[];calls=[];quota=1e9;denyMerge=false};
 const contents=async id=>Buffer.from(await (await shelfFile(id)).arrayBuffer());
 const partList=()=>[...files.keys()].filter(n=>n.includes('.parts/'));
 assert.deepEqual(await status(),{tiny:false,balanced:false});
@@ -133,6 +141,9 @@ await prepareBoth();
 assert.equal(requests.length,5);
 assert.deepEqual(await contents('balanced'),fixtures.balanced);
 files.set(pinned.tiny.name,new File([bad],pinned.tiny.name));
+const cold=restart();
+assert.equal(await cold.shelfFile('tiny'),null);
+assert.equal((await cold.shelfStatus()).tiny,false);
 await prepareBoth();assert.deepEqual(requests.at(-1),['tiny',0]);
 assert.deepEqual(await contents('tiny'),fixtures.tiny);
 await clearShelf();await clearShelf();assert.deepEqual([...files.keys()],['personal.gguf']);
@@ -151,7 +162,7 @@ async function interrupt(){
  respond=null;
 }
 await interrupt();
-const reloaded=vm.runInNewContext(moduleText,{navigator,AbortController,crypto:webcrypto,setTimeout,clearTimeout,fetch:scope.fetch});
+const reloaded=restart();
 assert.deepEqual({...await reloaded.prepareOne('tiny')},{tiny:true,balanced:false});
 assert.deepEqual(requests,[['tiny',0],['tiny',64]]);
 assert.equal(partList().length,0);
@@ -182,6 +193,90 @@ respond=(_,__,signal)=>new Promise((_,reject)=>signal.addEventListener('abort',(
 await assert.rejects(prepareOne('balanced'),/stalled/);
 assert.equal(requests.length,3);
 
+function partial(data,n,end,tag='"cdn-identifier"'){
+ return new Response(data.subarray(n,end),{status:206,headers:{
+  'Content-Range':'bytes '+n+'-'+(end-1)+'/'+data.length,
+  'Content-Length':String(end-n),'ETag':tag
+ }});
+}
+// A stale signed CDN redirect must refresh the resolver URL. Cap each
+// response at a non-aligned offset to exercise cross-response blocks.
+await reset();
+respond=(data,n,signal,range)=>{
+ if(requests.length===1)return new Response('Expired',{status:403});
+ return partial(data,n,Math.min(n+19,+range[2]+1));
+};
+await prepareOne('tiny');
+assert.equal(calls[0].url,pinned.tiny.url);
+assert.match(calls[1].url,/\?download=true&rf=\d+-0$/);
+assert.equal(calls[1].range,'bytes=0-118');
+assert.deepEqual(requests.map(r=>r[1]),[0,0,19,38,57,76,95,114]);
+assert.deepEqual(await contents('tiny'),fixtures.tiny);
+// Proxies can reject Range, return a cached offset or hide Content-Range
+// from CORS. Retry from a fresh full stream and skip the committed prefix.
+for(const response of [
+ new Response('Range unavailable',{status:416}),
+ new Response(fixtures.tiny.subarray(64),{status:206}),
+ partial(fixtures.tiny,0,32)
+]){
+ await interrupt();
+ respond=(data,n)=>requests.length===2?response:reply(data);
+ await prepareOne('tiny');
+ assert.equal(calls[1].range,'bytes=64-118');
+ assert.equal(calls[2].range,undefined);
+ assert.match(calls[2].url,/\?download=true&rf=/);
+ assert.deepEqual(await contents('tiny'),fixtures.tiny);
+}
+await reset();
+respond=(data,n)=>partial(data,n,n?data.length:64,n?'"changed"':'"original"');
+await assert.rejects(prepareOne('tiny'),/changed during transfer/);
+assert.equal(partList().length,2);
+assert.equal(await shelfFile('tiny'),null);
+await reset();
+respond=data=>new Response(data,{headers:{'X-Linked-ETag':'"wrong"'}});
+await assert.rejects(prepareOne('tiny'),/Unexpected model revision/);
+assert.equal(requests.length,1);
+await reset();
+respond=data=>new Response(data,{headers:{'Content-Length':String(data.length-1)}});
+await assert.rejects(prepareOne('tiny'),/Incorrect model size/);
+assert.equal(requests.length,3);
+assert.equal(partList().length,0);
+await reset();
+respond=()=>new Response('Too many requests',{status:429,headers:{'Retry-After':'60'}});
+await assert.rejects(prepareOne('tiny'),/Try again in 60 seconds/);
+assert.equal(requests.length,1);
+await reset();
+respond=()=>new Response('Gone',{status:404});
+await assert.rejects(prepareOne('tiny'),/HTTP 404/);
+assert.equal(requests.length,1);
+
+// A device with room for only one copy can retain verified file-backed
+// blocks. An optimistic space estimate and mid-merge failure also work.
+for(const restricted of ['estimate','merge']){
+ await interrupt();
+ if(restricted==='estimate')quota=90;else denyMerge=true;
+ await prepareOne('tiny');
+ assert.deepEqual(await contents('tiny'),fixtures.tiny);
+ assert.ok(partList().some(k=>k.includes('verified-')));
+ assert.deepEqual({...await reloaded.prepareOne('tiny')},{tiny:true,balanced:false});
+ assert.deepEqual(Buffer.from(await (await reloaded.shelfFile('tiny')).arrayBuffer()),fixtures.tiny);
+ assert.equal(requests.length,2);
+ const middle=partList().find(k=>k.endsWith('/32'));
+ files.set(middle,new File([bad.subarray(32,64)],'32'));
+ assert.equal(await restart().shelfFile('tiny'),null);
+ quota=1e9;denyMerge=false;
+ await prepareOne('tiny');
+ assert.equal(requests.length,3);
+ assert.deepEqual(await contents('tiny'),fixtures.tiny);
+ assert.equal(partList().length,0);
+}
+await reset();
+quota=150;
+server={tiny:bad};
+await assert.rejects(prepareOne('tiny'),/Integrity check/);
+assert.equal(await shelfFile('tiny'),null);
+assert.equal(partList().length,0);
+
 await interrupt();
 await assert.rejects(importModel(new File(['wrong'],'wrong.gguf')),/supported GGUF/);
 await assert.rejects(importModel(new File([bad],'wrong.gguf')),/Integrity check/);
@@ -198,4 +293,4 @@ assert.deepEqual(requests,[['tiny',0]]);
 await reset();assert.deepEqual([...files.keys()],['personal.gguf']);
 navigator.storage={};
 await assert.rejects(prepareBoth(),/cannot save model files/);
-console.log('PASS model downloads, 206 resume across reload, 200 fallback, stalled stream and HTTP retries, import, digest/size checks, cancellation, storage and safe cleanup');
+console.log('PASS model downloads, signed link renewal, 206 resume across reload, capped ranges, 416/200 fallback, stall and HTTP retries, import, ETag/digest/size checks, cancellation, compact storage and cleanup');

@@ -62,3 +62,11 @@
 #artDetails p{font-size:12px;margin-top:9px}
 #artDetails a{color:#087461;text-decoration:underline;font-weight:650}
 #artDetails[hidden],.brief-grid[hidden]{display:none!important}
+#quick3dRow{display:flex;gap:14px;align-items:center;flex-wrap:wrap;color:#62706f;font-size:13px;margin:14px 0 0}
+#quick3dRow[hidden],#choose3D[hidden],#downloadRecovery[hidden]{display:none!important}
+#quick3dRow button,#downloadRecovery button{width:auto}
+#downloadRecovery{border:1px solid #b8dad3;background:#f2faf7;border-radius:14px;padding:12px;margin:10px 0}
+#downloadRecovery p{font-size:13px;margin:7px 0}
+#downloadRecovery a,.auth-bottom a{color:#006f5c;font-weight:650;line-height:1.9}
+#choose3D{color:#00735f;font-weight:700}
+@media(max-width:500px){#quick3dRow{gap:6px}#quick3dRow span{display:none}.sample-head:has(#choose3D:not([hidden]))>b{display:none}}

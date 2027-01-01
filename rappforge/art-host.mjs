@@ -1,3 +1,5 @@
+import {scene3D,createWorld} from './world3d.mjs?v=19';
+import {makeMeshes} from './mesh-kit.mjs?v=19';
 import {createPaint} from './painting.mjs?v=18';
 import {shellFiles} from './canvas-shell.mjs?v=17';
 import {artFiles} from './art-code.mjs?v=18';
@@ -10,14 +12,20 @@ export function visualFiles(plan){
  files['index.html']=files['index.html'].replace('width="600" height="400"','width="960" height="540"').replace('<script src="src/game.js">','<script src="painting.js"></script>\n<script src="src/game.js">');
  files['style.css']+='\nmain{width:min(100vw,calc((100dvh - var(--bar) - var(--touch) - var(--foot)) * 16 / 9),1920px)}#screen{aspect-ratio:16/9}#screen:after{pointer-events:none;background:radial-gradient(ellipse at center,transparent 48%,#02041844 100%)}#cover{background:radial-gradient(ellipse,#04081cde,#01071a50 86%);gap:1.8cqw}#headline{font-size:7cqw}#guide{font-size:clamp(11px,2.05cqw,19px);max-width:90%}.ribbon{font-size:clamp(8px,1.25cqw,15px)}#go{padding:1.5cqw 6.2cqw}canvas{touch-action:none}\n';
  files['brief.txt']=plan.task;
- files['painting.js']=createPaint.toString()+'\n';
+ if(plan.style==='3d'){
+  files['mesh-kit.js']=makeMeshes.toString()+'\n';
+  files['world.js']=scene3D.toString()+'\n'+createWorld.toString()+'\n';
+  files['index.html']=files['index.html'].replace('<script src="painting.js">','<script src="mesh-kit.js"></script>\n<script src="world.js">').replace('RAPPFORGE &nbsp; / &nbsp; BY NOAM RAPP','RAPPFORGE &nbsp; / &nbsp; 3D').replace('P &nbsp; Pause','<b id="renderer"></b> &nbsp; P &nbsp; Pause');
+  files['style.css']+='\nbody{background:#070d17}#cover{background:linear-gradient(90deg,#060d1cef 0%,#081224a3 33%,#0a16422b 67%,transparent);align-items:flex-start;text-align:left;padding:6cqw}#headline{font-size:8cqw;max-width:75%;color:white}#guide{max-width:42%;font-size:clamp(11px,1.9cqw,22px)}.ribbon{color:#69ffdf}#go{background:#71fbd9;color:#051b21;box-shadow:0 0 15px #2afabb36}#renderer{font-size:.9em;color:#82e9db}#screen{background:#172552} #screen:after{background:radial-gradient(ellipse at center,transparent 55%,#07041245 100%)}\n';
+ }else files['painting.js']=createPaint.toString()+'\n';
  files['runtime.js']='('+visualRuntime.toString()+')();\n';
  return files;
 }
 function visualRuntime(){
  'use strict';
- const $=id=>document.getElementById(id),canvas=$('game'),ctx=canvas.getContext('2d',{alpha:false});
- const art=createPaint(ctx),keys={left:false,right:false,up:false,down:false,space:false,tap:false};
+ const $=id=>document.getElementById(id),canvas=$('game');
+ const spatial=typeof scene3D==='function',ctx=spatial?null:canvas.getContext('2d',{alpha:false});
+ const art=spatial?createWorld(canvas):createPaint(ctx),keys={left:false,right:false,up:false,down:false,space:false,tap:false};
  const codes={ArrowLeft:'left',ArrowRight:'right',ArrowUp:'up',ArrowDown:'down',KeyA:'left',KeyD:'right',KeyW:'up',KeyS:'down',Space:'space'};
  const held=new Map(),states={won:'Victory',lost:'Game over',pause:'Paused',error:'Code error'};
  let state,mode='',last=0,acc=0,t=0,help=$('guide').textContent;
@@ -31,8 +39,13 @@ function visualRuntime(){
  }
  function fail(error){change('error');$('guide').textContent=String(error.message||error).slice(0,150);console.error(error)}
  function paint(){
-  ctx.save();ctx.beginPath();
-  try{draw(ctx,state,art,t)}finally{ctx.restore()}
+  if(spatial){
+   art(scene3D(draw,state,t),state,mode!=='play');
+   $('renderer').textContent=canvas.dataset.renderer==='webgl'?'WebGL':'CPU 3D';
+  }else{
+   ctx.save();ctx.beginPath();
+   try{draw(ctx,state,art,t)}finally{ctx.restore()}
+  }
   $('score').textContent=String(state.score??0).slice(0,9).padStart(6,'0');
   $('health').textContent=String(state.lives??'—').slice(0,6);
  }

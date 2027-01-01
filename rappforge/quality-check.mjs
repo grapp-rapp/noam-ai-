@@ -59,20 +59,23 @@ function playtest(steps,motion){
  }catch(e){return {path,problem:String(e.message||e).slice(0,180)}}
 }
 // This runs inside the isolated worker, never in the editor context.
-function testVisual(){
+function testVisual(spatial){
  let path='src/game.js';
  try{
   const s=startGame();
   if(!s||typeof s!=='object')throw Error('startGame must return an object.');
-  const ctx=new OffscreenCanvas(960,540).getContext('2d');
-  const a=createPaint(ctx);
+  const ctx=spatial?null:new OffscreenCanvas(960,540).getContext('2d');
+  const a=spatial?null:createPaint(ctx);
   let frames=0,painted=false,previous=JSON.stringify(s),changed=false;
   for(let i=0;i<121;i++){
    if(i%30===0){
     path='src/scene.js';const before=JSON.stringify(s);
-    ctx.save();ctx.beginPath();draw(ctx,s,a,i/60);ctx.restore();
+    if(spatial){
+     const {items,eye}=scene3D(draw,s,i/60);
+     painted ||= items.some(o=>o.z<(eye?.[2]??6)&&o.z> -190);
+    }else{ctx.save();ctx.beginPath();draw(ctx,s,a,i/60);ctx.restore()}
     if(JSON.stringify(s)!==before)throw Error('draw must not change s, movement belongs in update.');
-    if(!painted){
+    if(!spatial&&!painted){
      const pixels=new Uint32Array(ctx.getImageData(0,0,960,540).data.buffer);
      for(let j=0;j<pixels.length;j+=23)if(pixels[j]!==pixels[0]){painted=true;break}
     }
@@ -86,7 +89,8 @@ function testVisual(){
   if(!changed)throw Error('The game state never changed. Mutate s in update(s,k).');
   if(frames<30)throw Error('Game ended in '+frames+' frames. Check comparisons. Only count points or damage once the target reaches the player. Start with a clear path.');
   path='src/scene.js';
-  if(!painted)throw Error('The scene is blank. Draw visible objects in draw(ctx,s,a,t).');
+  if(!painted)throw Error(spatial?'Place objects in front of the camera in draw(a,s,t).':'The scene is blank. Draw visible objects in draw(ctx,s,a,t).');
+  if(spatial)return {summary:'3D scene commands and '+frames+' simulation frames passed.'};
   return {summary:'The game drew a scene and ran for '+frames+' test frames.'}
  }catch(e){return {path,problem:String(e.message||e).slice(0,180)}}
 }
@@ -111,7 +115,7 @@ export function checkGame(plan,files){
   const timer=setTimeout(()=>finish({problem:'The simulation timed out. Review the code before playing.'}),4500);
   window.addEventListener('message',receive);
   const steps=plan.steps.map(({file,key,name})=>({file,key,name}));
-  const code=plan.visual?[files['painting.js'],...steps.map(s=>files[s.file]),'self.postMessage(('+testVisual.toString()+')());'].join('\n'):
+  const code=plan.visual?[files['world.js']||files['painting.js'],...steps.map(s=>files[s.file]),'self.postMessage(('+testVisual.toString()+')('+!!files['world.js']+'));'].join('\n'):
     steps.map(s=>files[s.file]).join('\n')+'\nself.postMessage(('+playtest.toString()+')('+JSON.stringify(steps)+','+JSON.stringify(plan.motion||null)+'));';
   iframe.srcdoc='<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; connect-src \'none\'; script-src \'unsafe-inline\'; worker-src blob:; base-uri \'none\'"><script>('+isolate.toString()+')('+JSON.stringify(code).replace(/</g,'\\u003c')+');<\/script>';
   document.body.append(iframe);

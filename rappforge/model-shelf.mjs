@@ -5,14 +5,14 @@ const MODELS={
   label:'0.5B',size:675710848,
   name:'rappforge-qwen2.5-coder-0.5b-instruct-q8_0-v1.gguf',
   url:'https://huggingface.co/Qwen/Qwen2.5-Coder-0.5B-Instruct-GGUF/resolve/ebb2015119c907b064c512bf053e945850b5875f/qwen2.5-coder-0.5b-instruct-q8_0.gguf',
-  // Full file SHA-256 e1a77721fa97d412f121878223eec81fb4ae6f271e18f922d746711f67b344d1
+  sha256:'e1a77721fa97d412f121878223eec81fb4ae6f271e18f922d746711f67b344d1',
   blockDigest:'dc79ec6358bb70a18f718a76f475db1ead022cbd5fe4e76316371af777b54d4d'
  },
  balanced:{
   label:'1.5B',size:752880192,
   name:'rappforge-qwen2.5-coder-1.5b-instruct-q2_k-v1.gguf',
   url:'https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct-GGUF/resolve/f86cb2c1fa58255f8052cc32aeede1b7482d4361/qwen2.5-coder-1.5b-instruct-q2_k.gguf',
-  // Full file SHA-256 3ec56d48cc5acdb93c4323f0d01a3b5db0c73c54fe71831199223720d37f6fcd
+  sha256:'3ec56d48cc5acdb93c4323f0d01a3b5db0c73c54fe71831199223720d37f6fcd',
   blockDigest:'d599d24703d1e31041941e0b90d9017ec6725b16805662b21c90e9e4a7c0606e'
  }
 };
@@ -62,17 +62,55 @@ function header(bytes){
  const v=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
  return v.byteLength>=8&&v.getUint32(0)===0x47475546&&[2,3].includes(v.getUint32(4,true));
 }
+// With limited space keep the original OPFS blocks, and publish the marker
+// only after verifying every byte. File accepts file-backed Blobs directly.
+// Never materialize gigabytes of ArrayBuffers in the page.
+const marker=m=>'verified-'+m.blockDigest;
+async function entry(dir,name){
+ try{return await (await dir.getFileHandle(name)).getFile()}
+ catch(e){if(e?.name!=='NotFoundError')throw e;return null}
+}
+async function savedFile(dir,m){
+ const file=await entry(dir,m.name);
+ if(file?.size===m.size&&header(new Uint8Array(await file.slice(0,8).arrayBuffer())))return {file,stamp:'file-'+file.lastModified};
+ let parts;
+ try{parts=await dir.getDirectoryHandle(partDir(m))}
+ catch(e){if(e?.name!=='NotFoundError')throw e;return null}
+ if((await entry(parts,marker(m)))?.size!==1)return null;
+ const blocks=[];
+ for(let offset=0;offset<m.size;offset+=BLOCK){
+  const block=await entry(parts,String(offset));
+  if(block?.size!==Math.min(BLOCK,m.size-offset))return null;
+  blocks.push(block);
+ }
+ if(!header(new Uint8Array(await blocks[0].slice(0,8).arrayBuffer())))return null;
+ return {file:new File(blocks,m.name,{type:'application/octet-stream'}),split:true,stamp:'parts-'+blocks.map(b=>b.lastModified).join('-')};
+}
+// Status checks should not hash every multi-GB model on page load. On
+// activation verify once per session and again if a backing file changed.
+const verified=new Map(),damaged=new Set();
 export async function shelfFile(id){
  if(!Object.hasOwn(MODELS,id))return null;
- const m=MODELS[id];
  try{
-  const file=await (await (await cache()).getFileHandle(m.name)).getFile();
-  if(file.size===m.size&&header(new Uint8Array(await file.slice(0,8).arrayBuffer())))return file;
+  const m=MODELS[id],saved=await savedFile(await cache(),m);
+  if(!saved)return null;
+  if(verified.get(id)!==saved.stamp){
+   if(!await verify(m,fromFile(saved.file),null,new AbortController().signal,()=>{})){
+    damaged.add(id);
+    return null;
+   }
+   verified.set(id,saved.stamp);
+   damaged.delete(id);
+  }
+  return saved.file;
  }catch{}
  return null;
 }
 export async function shelfStatus(){
- return Object.fromEntries(await Promise.all(Object.keys(MODELS).map(async id=>[id,!!await shelfFile(id)])));
+ return Object.fromEntries(await Promise.all(Object.keys(MODELS).map(async id=>{
+  try{return [id,!damaged.has(id)&&!!await savedFile(await cache(),MODELS[id])]}
+  catch{return [id,false]}
+ })));
 }
 
 function model(id){
@@ -90,8 +128,11 @@ async function remove(dir,name){
 }
 async function space(bytes){
  const estimate=await navigator.storage.estimate?.().catch(()=>null);
- if(estimate&&estimate.quota-estimate.usage<bytes)throw Error('Insufficient browser storage. Allow '+Math.ceil(bytes/1e6)+' MB free, including temporary files, or import the model directly.');
+ const free=estimate?.quota-estimate?.usage;
+ if(free<bytes)throw Error('Insufficient browser storage. Need '+Math.ceil(bytes/1e6)+' MB free, '+Math.floor(Math.max(0,free)/1e6)+' MB available. Free space and resume or choose Use from disk.');
+ return Number.isFinite(free)?free:Infinity;
 }
+const quotaError=e=>e?.name==='QuotaExceededError'||/quota exceeded|not enough space/i.test(e.message);
 const fromFile=file=>async (offset,size)=>new Uint8Array(await file.slice(offset,offset+size).arrayBuffer());
 const readPart=dir=>async offset=>new Uint8Array(await (await (await dir.getFileHandle(String(offset))).getFile()).arrayBuffer());
 
@@ -141,8 +182,15 @@ async function checkpoint(dir,n,data){
  catch(e){try{await w.abort()}catch{}throw e}
 }
 
-const STALL_MS=45000,MAX_RETRIES=2;
-class NetworkError extends Error{}
+const STALL_MS=45000,MAX_RETRIES=2,MAX_FAILURES=8;
+class NetworkError extends Error{
+ constructor(message,delay=0){super(message);this.delay=delay}
+}
+// Signed CDN redirects expire. Always ask the pinned resolver, never replay
+// the CDN URL. A fresh resolver query also avoids stale intermediary caches.
+function transferURL(m,state,start){
+ return !state.failures?m.url:m.url+'?download=true&rf='+Date.now()+'-'+start;
+}
 async function attempt(m,dir,state,signal,report){
  const controller=new AbortController();
  const cancel=()=>controller.abort();
@@ -160,26 +208,53 @@ async function attempt(m,dir,state,signal,report){
  }
  try{
   signal.throwIfAborted();
-  const start=state.offset;
-  const headers=start?{Range:'bytes='+start+'-'}:{};
-  response=await network(()=>fetch(m.url,{cache:'no-store',credentials:'omit',headers,signal:controller.signal}));
+  const start=state.offset+state.used;
+  // Keep the fast streaming path. Bound resumed transfers to 64 MiB, then
+  // 8 MiB if the network drops a request. A single range is CORS-safelisted.
+  const ranged=!state.full&&(start>0||state.failures>0);
+  const limit=ranged?Math.min(start+BLOCK*state.window,m.size):m.size;
+  const headers=ranged?{Range:'bytes='+start+'-'+(limit-1)}:{};
+  response=await network(()=>fetch(transferURL(m,state,start),{cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',headers,signal:controller.signal}));
   if(!response.ok||!response.body){
    const why='Could not download '+m.label+' (HTTP '+response.status+').';
-   if([408,429].includes(response.status)||response.status>=500)throw new NetworkError(why);
+   if(response.status===416&&ranged){
+    state.full=true;
+    throw new NetworkError('Server refused a partial download. Reconnecting.');
+   }
+   if([401,403,408,429].includes(response.status)||response.status>=500){
+    const retry=response.headers.get('retry-after');
+    const delay=retry?(/^\d+$/.test(retry)?Number(retry)*1000:Date.parse(retry)-Date.now()):0;
+    if(delay>15000)throw Error(why+' Try again in '+Math.ceil(delay/1000)+' seconds. Saved blocks are kept.');
+    throw new NetworkError(why,delay||0);
+   }
    throw Error(why+' Try downloading the model file and importing it.');
+  }
+  // X-Linked-ETag is the full LFS SHA. The CDN's own ETag can instead
+  // identify Xet data, so only compare it across responses in this session.
+  const linked=response.headers.get('x-linked-etag')?.replaceAll('"','');
+  if(linked&&linked!==m.sha256)throw Error('Unexpected model revision for '+m.label+'. Check for a RappForge update.');
+  const tag=response.headers.get('etag');
+  if(tag&&!tag.startsWith('W/')){
+   if(state.tag&&state.tag!==tag)throw Error('The model changed during transfer. Resume to request a fresh copy.');
+   state.tag=tag;
   }
   let pos=0,end=m.size;
   if(response.status===206){
    const range=/^bytes (\d+)-(\d+)\/(\d+)$/i.exec(response.headers.get('content-range')||'');
-   if(!range||+range[1]!==start||+range[3]!==m.size||+range[2]<start||+range[2]>=m.size)
-    throw Error('Incorrect download range. Retry or import the model file.');
+   if(!range||+range[1]!==start||+range[3]!==m.size||+range[2]<start||+range[2]>=limit){
+    state.full=true;
+    throw new NetworkError('Incorrect download range. Reconnecting.');
+   }
    pos=start;end=Number(range[2])+1;
   }else if(response.status!==200)throw Error('Unexpected download response. Import the model file.');
   else if(start)report('Server restarted the transfer. Keeping saved '+m.label+' blocks while it catches up.');
+  const length=response.headers.get('content-length');
+  if(length!==null&&Number(length)!==end-pos)
+   throw new NetworkError('Incorrect model size for '+m.label+'.');
   // If the server ignores Range and returns 200, skip already committed
   // bytes in that full response. Never append a second copy of the prefix.
-  const scratch=new Uint8Array(BLOCK);
-  let used=0;
+  const scratch=state.scratch;
+  let used=state.used;
   reader=response.body.getReader();
   while(true){
    signal.throwIfAborted();
@@ -203,7 +278,10 @@ async function attempt(m,dir,state,signal,report){
     last=Date.now();
    }
   }
-  if(pos!==m.size)throw new NetworkError('Incomplete '+m.label+' download.');
+  if(pos!==end)throw new NetworkError('Incomplete '+m.label+' download.');
+  // Some servers cap a valid 206 response below the requested range. Keep
+  // the trailing partial block in RAM only until the next request.
+  state.used=used;
  }finally{
   signal.removeEventListener('abort',cancel);controller.abort();
   if(reader){try{await reader.cancel()}catch{}reader.releaseLock()}
@@ -220,25 +298,47 @@ function pause(ms,signal){
 }
 async function download(m,dir,signal,report){
  const parts=await dir.getDirectoryHandle(partDir(m),{create:true});
- const state={offset:await savedPrefix(parts,m)};
+ await remove(parts,marker(m));
+ const state={offset:await savedPrefix(parts,m),scratch:new Uint8Array(BLOCK),used:0,failures:0,window:8};
  // Completed blocks survive refresh until the verified model is committed.
- await space(2*m.size-state.offset);
- for(let retry=0;state.offset<m.size;retry++){
+ const needed=m.size-state.offset;
+ const free=await space(needed);
+ let retry=0,segments=0;
+ while(state.offset<m.size){
+  signal.throwIfAborted();
+  if(++segments>4*Math.ceil(m.size/BLOCK)+MAX_FAILURES)throw Error('The server is sending very small ranges. Resume or use a downloaded file.');
   progress(report,m,state.offset?'Resuming':'Starting',state.offset);
-  try{await attempt(m,parts,state,signal,report)}
+  const before=state.offset;
+  try{await attempt(m,parts,state,signal,report);retry=0;state.window=Math.min(8,2*state.window)}
   catch(e){
    signal.throwIfAborted();
    if(!(e instanceof NetworkError))throw e;
-   if(retry===MAX_RETRIES)throw Error(e.message+' Choose setup again to resume from '+bytesMB(state.offset)+' MB, or import a downloaded file.');
+   state.used=0;
+   if(state.offset===m.size)break; // Final digest still required.
+   if(state.offset>before)retry=0;
+   if(before||retry)state.window=1;
+   if(++state.failures>MAX_FAILURES||retry===MAX_RETRIES)throw Error(e.message+' Choose setup again to resume from '+bytesMB(state.offset)+' MB, or use a downloaded file.');
    report(e.message+' Retrying '+m.label+' from '+bytesMB(state.offset)+' MB ('+(retry+1)+'/'+MAX_RETRIES+')…');
-   await pause(800*(2**retry),signal);
+   await pause(Math.max(e.delay,800*(2**retry)),signal);
+   retry++;
   }
  }
- if(!await verify(m,readPart(parts),dir,signal,report)){
+ let compact=free<needed+m.size,valid;
+ try{valid=await verify(m,readPart(parts),compact?null:dir,signal,report)}
+ catch(e){
+  signal.throwIfAborted();
+  if(compact||!quotaError(e))throw e;
+  // Disk space estimates can be optimistic. A failed merge must not force
+  // another network download or require a second full copy on disk.
+  compact=true;
+  valid=await verify(m,readPart(parts),null,signal,report);
+ }
+ if(!valid){
   await remove(dir,partDir(m));
   throw Error('Integrity check failed for '+m.label+'. Please retry the download.');
  }
- await remove(dir,partDir(m));
+ if(compact)await checkpoint(parts,marker(m),new Uint8Array([1]));
+ else await remove(dir,partDir(m));
  report(m.label+' saved and verified.');
 }
 async function setup(options,run){
@@ -252,7 +352,7 @@ async function setup(options,run){
   return await job();
  }catch(e){
   signal.throwIfAborted();
-  if(e?.name==='QuotaExceededError'||/quota exceeded|not enough space/i.test(e.message))throw Error('Browser storage is full. Use a regular Chrome or Edge window outside private browsing, free disk space and retry. Saved blocks are kept.');
+  if(quotaError(e))throw Error('Browser storage is full. Free disk space and resume or try Use from disk. Saved blocks are kept.');
   if(['SecurityError','NotAllowedError'].includes(e?.name))throw Error(storageHelp);
   throw e;
  }
@@ -261,14 +361,20 @@ function prepare(ids,options){
  return setup(options,async(dir,signal,report)=>{
   for(const id of ids){
    signal.throwIfAborted();
-   const m=model(id),file=await shelfFile(id);
-   if(file&&await verify(m,fromFile(file),null,signal,report)){
-    await remove(dir,partDir(m));
+   const m=model(id);
+   let saved=await savedFile(dir,m);
+   if(saved&&await verify(m,fromFile(saved.file),null,signal,report)){
+    if(!saved.split)await remove(dir,partDir(m));
     report(m.label+' already saved and verified.');
    }else{
-    if(file)await remove(dir,m.name);
+    await remove(dir,m.name);
+    if(saved)await remove(dir,partDir(m));
     await download(m,dir,signal,report);
+    saved=await savedFile(dir,m);
    }
+   if(!saved)throw Error('Could not save '+m.label+'. Check browser storage and retry.');
+   verified.set(id,saved.stamp);
+   damaged.delete(id);
   }
   signal.throwIfAborted();
   const status=await shelfStatus();
@@ -287,6 +393,8 @@ export async function importModel(file,options={}){
   await space(m.size);
   if(!await verify(m,fromFile(file),dir,signal,report))throw Error('Integrity check failed. Download the official '+m.label+' file and try again.');
   await remove(dir,partDir(m));
+  verified.set(id,(await savedFile(dir,m)).stamp);
+  damaged.delete(id);
   report(m.label+' imported and verified.');
   return id;
  });
@@ -299,6 +407,7 @@ export async function clearShelf(){
   for(const m of Object.values(MODELS)){
    await remove(dir,m.name);await remove(dir,partDir(m));
   }
+  verified.clear();damaged.clear();
  };
  if(navigator.locks?.request)return navigator.locks.request('rappforge-models-v1',clear);
  return clear();

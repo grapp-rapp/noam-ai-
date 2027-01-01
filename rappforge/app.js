@@ -1,13 +1,15 @@
+import {ideas3D,request3D,check3DSource,kit3D} from './three-code.mjs?v=19';
+import {quick3D} from './quick-3d.mjs?v=19';
 import {artPlan,artFiles,artRequest,artSource,artPrompts,toolkit} from './art-code.mjs?v=18';
-import {visualFiles} from './art-host.mjs?v=18';
+import {visualFiles} from './art-host.mjs?v=19';
 import {saveDraft,loadDraft,clearDraft} from './workspace-store.mjs?v=17';
-import {checkGame} from './quality-check.mjs?v=18';
+import {checkGame} from './quality-check.mjs?v=19';
 import {sessionModel} from './compact-model.mjs?v=17';
 import {bundleFiles,validateFiles,fileEditor} from './project-files.mjs?v=17';
 import {outline,requestFunction,functionSource,fileRequest,fileSource,creatorAnswer} from './project-gen.mjs?v=17';
 import {shellFiles} from './canvas-shell.mjs?v=17';
 import {LocalEngine} from './local-engine.mjs?v=18';
-import {otherModels,prepareBoth,prepareOne,importModel,modelURL,shelfStatus,shelfFile,clearShelf} from './model-shelf.mjs?v=18';
+import {otherModels,prepareBoth,prepareOne,importModel,modelURL,shelfStatus,shelfFile,clearShelf} from './model-shelf.mjs?v=19';
 import {skyPrompt,quickSky,skyRequest,describeSky,loadSky,skyHTML,editSky} from './sky-code.mjs?v=15';
 import {fastEdit} from './patch-code.mjs?v=15';
 import {classifyPrompt,basicMath} from './prompt-route.mjs?v=14';
@@ -275,7 +277,8 @@ function startBackground(job){
  return true
 }
 function modelLabel(id){return otherModels[id]?.label||({custom:'Local GGUF',tiny:'Qwen 0.5B',balanced:'Qwen 1.5B'})[id]||'Local GGUF'}
-function artEnabled(){return activeModel?.id==='ministral'||(modelFile?.size===2147023008&&/ministral/i.test(modelFile.name))||$('sceneStyle').value==='art'}
+const spatialRequest=brief=>$('sceneStyle').value==='3d'||/\b3[ -]?d\b|three[- ]dimensional|webgl/i.test(brief);
+function artEnabled(){return spatialRequest('')||activeModel?.id==='ministral'||(modelFile?.size===2147023008&&/ministral/i.test(modelFile.name))||$('sceneStyle').value==='art'}
 $('sceneStyle').onchange=syncEngine;
 function syncEngine(){
  const m=$('mode').value;
@@ -284,14 +287,16 @@ function syncEngine(){
  $('topLed').style.background=activeModel?'#16a079':loading?'#e5932d':'#9eaba5';
  const options={project:['CodeXml','What game should we build?','Describe the game, controls and how to win…',current()?.files?'Choose a file in Code to edit it with AI.':'AI writes new JavaScript files. Choose a sample to see a detailed brief.'],instant:['Gamepad2','What do you want to build?','Describe a game or ask a question…',''],game:['Sparkles','What game should we make?','Describe a game and its goals…','Try “Build a jet game at night.” Play while local AI writes the flight rules.'],ai:['CodeXml','What should I code?','Describe a game, app or website…','AI writes a custom web page or edits your selected file.'],chat:['MessageSquare','What’s on your mind?','Ask a question…','']};
  const [icon,title,placeholder,hint]=options[m];
- const visuals=artEnabled();
- $('scratchDemos').href=visuals?'./projects?model=ministral':'./projects';
- $('standardIdeas').hidden=visuals;$('visualIdeas').hidden=!visuals;
+ const visuals=artEnabled(),three=spatialRequest('');
+ $('spaceIdeas').hidden=!three;$('choose3D').hidden=three;$('quick3dRow').hidden=!three;
+ $('scratchDemos').textContent=three?'Play AI sample ↗':'Play AI demos ↗';
+ $('scratchDemos').href=three?'./coast?model=qwen':visuals?'./projects?model=ministral':'./projects';
+ $('standardIdeas').hidden=visuals;$('visualIdeas').hidden=!visuals||three;
  $('styleName').textContent=$('sceneStyle').value==='auto'?(visuals?'AI art':'Scene'):$('sceneStyle').selectedOptions[0].textContent;
  $('stylePicker').hidden=m!=='project';$('modeName').textContent=$('mode').selectedOptions[0].textContent;
  document.querySelector('.mode-icon').replaceChildren(svgIcon(icon));
  $('welcomeTitle').textContent=title;$('prompt').placeholder=placeholder;
- $('footnote').textContent=visuals&&m==='project'?(current()?.files?'Choose a file in Code or describe a change to the art or gameplay.':'Describe the look, controls and goal. AI writes the rules and draws the scene.'):hint;
+ $('footnote').textContent=three&&m==='project'?(current()?.files?'Choose a game or scene file in Code to ask for changes.':'Describe what to do, how to steer and how to win. Try Sunflight for a tested prompt.'):visuals&&m==='project'?(current()?.files?'Choose a file in Code or describe a change to the art or gameplay.':'Describe the look, controls and goal. AI writes the rules and draws the scene.'):hint;
  $('inspire').hidden=$('welcome').hidden||['chat','ai','project'].includes(m);$('scratchIdeas').hidden=$('welcome').hidden||m!=='project';
  buttons()
 }
@@ -407,6 +412,9 @@ for(const r of document.querySelectorAll('[name=model]'))r.onchange=()=>{
  $('licenseInfo').hidden=r.value!=='deepseek';
  const entry=otherModels[r.value];
  $('artDetails').hidden=r.value!=='ministral';
+ const retryID=['tiny','balanced',...Object.keys(otherModels)].includes(r.value)?r.value:'tiny';
+ $('manualModel').href=modelURL(retryID)+'?download=true';
+ $('manualModel').textContent='Download '+modelLabel(retryID)+' in browser ↗';
  if(entry)$('extraModels').open=r.value!=='ministral';
  $('modelSize').textContent=entry&&!shelfReady[r.value]?'Allow '+(entry.size*2/1e9).toFixed(2)+' GB free while saving. You can also use a downloaded file directly.':'';
  $('bothSetup').hidden=!!entry;
@@ -417,12 +425,16 @@ async function starterAssets(){if(!starterPromise)starterPromise=Promise.all(['.
 async function build(text){
  if(busy||!text.trim())return;
  let mode=$('mode').value;
+ if(mode==='project'&&spatialRequest(text)&&!current().files&&!pendingResume){
+  $('sceneStyle').value='3d';syncEngine()
+ }
  if(!attachment&&creatorAnswer(text)&&!(/^(create|write|build|make|code|add|edit)\b/i.test(text))){
   append('user',text);$('prompt').value='';append('assistant',creatorAnswer(text)+(activeModel?' Current model: '+modelLabel(activeModel.id)+'.':''),'RAPPFORGE');buttons();return
  }
- if(!pendingResume&&!attachment&&mode==='project'&&!artEnabled()&&!current().files&&classifyPrompt(text,current().spec)==='chat'&&!/^(title|start):/im.test(text)){mode='instant';$('mode').value=mode;syncEngine()}
+ if(!pendingResume&&!attachment&&mode==='project'&&!artEnabled()&&!spatialRequest(text)&&!current().files&&classifyPrompt(text,current().spec)==='chat'&&!/^(title|start):/im.test(text)){mode='instant';$('mode').value=mode;syncEngine()}
  if(!pendingResume&&mode==='project'&&!current().files&&/\b(website|webpage|landing page|calculator|html page|click counter)\b/i.test(text)){mode='ai';$('mode').value=mode;syncEngine()}
  if(mode==='ai'&&current().files){mode='project';$('mode').value=mode;syncEngine()}
+ const instantSpace=mode==='instant'&&!attachment&&/\b3[ -]?d\b/i.test(text);
  const flight=!attachment&&['instant','game'].includes(mode)&&skyPrompt(text)&&classifyPrompt(text,current().spec)!=='chat';
  if(!pendingResume&&!selectionInCode('index.html')&&!attachment&&current().html&&!current().spec&&!current().files&&mode!=='project'&&mode!=='chat'&&classifyPrompt(text,null)!=='chat'){
   const patch=fastEdit(current().html,text)||editSky(current().html,text);
@@ -430,7 +442,7 @@ async function build(text){
    append('user',text);$('prompt').value='';replaceGame(patch.html,null,titleFrom(patch.html));append('assistant',patch.summary+' You can undo this edit.','QUICK EDIT · LOCAL');refineUI();return
   }
  }
- if(flight){/* Explicit starter modes only. */}
+ if(instantSpace||flight){/* Explicit starter modes only. */}
  else if(mode==='game'&&!attachment&&classifyPrompt(text,current().spec)==='chat'){mode='chat';$('mode').value=mode;syncEngine()}
  else if(mode==='instant'&&!attachment){
   const next=classifyPrompt(text,current().spec);
@@ -466,7 +478,12 @@ async function build(text){
  if(engineMode){
   showProgress('Compiling a playable game…');let job=null;
   try{
-   if(flight){
+   if(instantSpace){
+    const {plan,files}=quick3D(brief);
+    replaceGame(bundleFiles(files),null,plan.title,files,'src/game.js');
+    $('mode').value='project';$('sceneStyle').value='3d';syncEngine();
+    append('assistant',plan.title+' is ready. Press Launch to play, or open Code to change the game. This editable 3D starter runs without an AI model.','INSTANT 3D · LOCAL');
+   }else if(flight){
     const sky=quickSky(brief),assets=await loadSky();if(operation?.id!==p.id)return;
     replaceGame(skyHTML(sky,assets),null,sky.title);
     append('assistant',sky.title+' is ready. Press Launch, use WASD or arrows to move and hold Space to shoot.'+(mode==='game'?' You can play now while the model writes its own flight rules.':' Use Fast AI game to generate rules with a local model.'),'INSTANT GAME');
@@ -588,10 +605,13 @@ function fileProgress(text){
   if(!o.lastSave||Date.now()-o.lastSave>3000){o.lastSave=Date.now();stash(o,$('streamText').textContent)}
  }
 }
+function askVisual(plan,index,files,issue){
+ return (plan.style==='3d'?request3D:artRequest)(plan,index,files,issue)
+}
 function nextFile(){
  const o=operation;
  if(!o||o.stopping)return;
- o.lastSave=0;o.prefix='';o.more=0;o.request=o.edit||(!o.plan.visual?requestFunction(o.plan,o.plan.steps[o.index],o.files):artRequest(o.plan,o.index,o.files));
+ o.lastSave=0;o.prefix='';o.more=0;o.request=o.edit||(!o.plan.visual?requestFunction(o.plan,o.plan.steps[o.index],o.files):askVisual(o.plan,o.index,o.files));
  $('streamName').textContent=o.request.file;$('streamText').textContent='';lastGenerationEvent=Date.now();fileProgress('');
  liveCode(o.request.open||'',o.request.file);$('liveZip').hidden=false;stash(o);
  worker.postMessage({...o.request,range:undefined});
@@ -615,15 +635,15 @@ function beginProject(brief,p){
     Object.keys(files).find(f=>/readInput/i.test(f)&&/move|control|arrows|key|speed/.test(brief))||
     Object.keys(files).find(f=>/update/i.test(f))||'index.html';
    edit=fileRequest(target,files,brief,errors,selectionInCode(target));
-   if(artFiles.includes(target)&&files['painting.js']){
+   if(artFiles.includes(target)&&(files['painting.js']||files['world.js'])){
     edit.artCode=true;
-    edit.messages[0].content+=' This game uses startGame() and update(s,k) for rules and draw(ctx,s,a,t) for the scene. Keep their interfaces and existing state keys.';
-    if(target===artFiles[1])edit.messages[0].content+=' '+toolkit;
+    edit.messages[0].content+=files['world.js']?' Keep startGame(), update(s,k), draw(a,s,t) and the existing game data properties.':' This game uses startGame() and update(s,k) for rules and draw(ctx,s,a,t) for the scene. Keep their interfaces and existing state keys.';
+    if(target===artFiles[1])edit.messages[0].content+=' '+(files['world.js']?kit3D:toolkit);
    }
   }else{
-   const visual=artEnabled()&&!/^\s*start:/im.test(brief);
+   const visual=(artEnabled()||spatialRequest(brief))&&!/^\s*start:/im.test(brief);
    plan=visual?artPlan(brief):outline(brief,activeModel.id);
-   plan.style=$('sceneStyle').value;
+   plan.style=visual&&spatialRequest(brief)?'3d':$('sceneStyle').value;
    files=visual?visualFiles(plan):shellFiles(plan);files['brief.txt']=brief;
    if(plan.motion)files['plan.txt']=plan.motion.outline;
   }
@@ -649,12 +669,13 @@ async function receiveCode(text){
    return
   }
   o.files[path]=o.edit?fileSource(o.request,text):o.plan.visual?artSource(o.index,text,o.plan):functionSource(o.request,text);
+  if(o.plan?.style==='3d'&&o.plan.visual)check3DSource(o.index,o.files[path],o.plan);
   if(o.plan?.visual&&o.index===0&&o.repairing){
    o.repairing=false;o.retries=0;delete o.files[artFiles[1]];
   }
   if(!o.repairing&&++o.index<o.total){o.retries=0;nextFile();return}
   let test=null;
-  const visualEdit=o.edit&&artFiles.includes(path)&&o.files['painting.js']&&artFiles.every(f=>o.files[f]);
+  const visualEdit=o.edit&&artFiles.includes(path)&&(o.files['world.js']||o.files['painting.js'])&&artFiles.every(f=>o.files[f]);
   if(!o.edit||visualEdit){
    o.testing=true;$('streamBox').hidden=true;showProgress('Testing the generated game…');
    test=await checkGame(visualEdit?artPlan(o.files['brief.txt']||'Game'):o.plan,o.files);
@@ -666,7 +687,7 @@ async function receiveCode(text){
     o.prefix='';o.more=0;o.repairing=true;o.index=o.plan.steps.findIndex(x=>x.file===test.path);o.retries=1;
     const step=o.plan.steps[o.index];
     if(o.plan.visual){
-     o.request=artRequest(o.plan,o.index,o.files,test.problem);lastGenerationEvent=Date.now();
+     o.request=askVisual(o.plan,o.index,o.files,test.problem);lastGenerationEvent=Date.now();
      liveCode('',test.path);showProgress('Redrawing '+test.path+'…');worker.postMessage(o.request);return
     }
     const req=requestFunction(o.plan,step,o.files);
@@ -695,7 +716,7 @@ async function receiveCode(text){
   if(!o.edit)dropDraft(o.id);finishBuild();syncEngine()
  }catch(e){
   if(o.plan?.visual&&o.index<o.total&&o.retries++===0){
-   o.request=artRequest(o.plan,o.index,o.files,e.message);lastGenerationEvent=Date.now();liveCode('',o.request.file);worker.postMessage(o.request);return
+   o.request=askVisual(o.plan,o.index,o.files,e.message);lastGenerationEvent=Date.now();liveCode('',o.request.file);worker.postMessage(o.request);return
   }
   if(!o.edit&&!o.plan?.visual&&o.index<o.total&&o.retries++===0){
    o.prefix='';o.more=0;o.request={...o.request,raw:'// Complete one short function. Use plain JavaScript only.\n'+o.request.raw};
@@ -722,6 +743,7 @@ async function checkShelf(){
 async function activateSaved(id,device='auto'){
  if(busy||loading||shelfBusy||bgJob)return;
  try{
+  modelStatus('Checking the saved model on this device…');
   const file=await shelfFile(id);
   if(!file)throw Error('Saved model missing. Select this model again to restore it.');
   if(busy||loading||bgJob)return;
@@ -743,7 +765,7 @@ async function transfer(id,manual=null){
  const options={signal:controller.signal,onProgress:transferProgress};
  $('modelStatus').classList.remove('problem');$('modelStatus').textContent='';
  $('modelBannerTitle').textContent='Preparing local AI';
- transferProgress('Starting…');modelUI();$('settings').scrollTop=0;
+ $('downloadRecovery').hidden=true;transferProgress('Starting…');modelUI();$('settings').scrollTop=0;
  let target='',file=null,device=$('device').value;
  try{
   if(manual)target=await importModel(manual,options);
@@ -756,7 +778,10 @@ async function transfer(id,manual=null){
   const stopped=controller.signal.aborted;
   const message=stopped?(id==='session'?'Stopped. Start again to load a temporary model.':'Paused. Use the same button to resume your saved download.'):String(e.message||'Could not load the model.');
   modelStatus(message);$('modelStatus').classList.toggle('problem',!stopped);
-  if(!stopped)$('modelHelp').open=true;
+  if(!stopped){
+   $('modelHelp').open=true;
+   $('downloadRecovery').hidden=false;
+  }
   if(!$('settings').open&&!busy&&!stopped)settings();
   $('settings').scrollTop=0;
  }finally{
@@ -793,6 +818,10 @@ $('instantInstead').onclick=()=>{
 async function initChoices(){
  const params=new URL(location.href).searchParams;
  const local=params.get('local')==='1';
+ if(params.get('studio')==='3d'){
+  $('mode').value='project';$('sceneStyle').value='3d';
+  const radio=document.querySelector('[name=model][value=balanced]');radio.checked=true;radio.onchange();syncEngine()
+ }
  await checkShelf();
  if(params.get('models')==='1'){
   const id=Object.hasOwn(otherModels,params.get('pick'))?params.get('pick'):'deepseek';
@@ -817,6 +846,21 @@ async function fillBrief(id){
  if(busy)return;
  $('mode').value='project';syncEngine();$('prompt').value=runs[id].brief;buttons();$('prompt').focus();$('prompt').scrollTop=0
 }
+$('try3D').onclick=()=>{
+ if(busy)return;
+ const text=$('prompt').value.trim()||'Fly a jet through 12 rings over sunset islands';
+ const brief=/\b3[ -]?d\b/i.test(text)?text:'3D '+text;
+ $('mode').value='instant';$('prompt').value=brief;build(brief)
+};
+$('choose3D').onclick=()=>{
+ if(busy)return;
+ $('mode').value='project';$('sceneStyle').value='3d';syncEngine();$('prompt').focus()
+};
+document.querySelectorAll('[data-space]').forEach(b=>b.onclick=()=>{
+ if(busy)return;
+ $('mode').value='project';$('sceneStyle').value='3d';$('prompt').value=ideas3D[Number(b.dataset.space)];syncEngine();$('prompt').focus();$('prompt').scrollTop=0
+});
+$('manualOpen').onclick=()=>$('useFile').click();
 document.querySelectorAll('[data-art]').forEach(b=>b.onclick=()=>{
  if(busy)return;
  $('mode').value='project';$('prompt').value=artPrompts[Number(b.dataset.art)];syncEngine();$('prompt').focus()
