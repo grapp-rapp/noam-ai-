@@ -1,0 +1,19 @@
+.project-files{display:flex;align-items:center;gap:6px;min-width:0;flex:1;container-type:inline-size}
+.project-files select{width:auto;max-width:340px;flex:1;padding:5px 9px;height:33px;text-overflow:ellipsis;font:13px ui-monospace,Consolas,monospace;border-radius:8px;background:#f4f8f6;color:#18423a}
+.pf-count{font:500 12px "DM Sans","Segoe UI",sans-serif;white-space:nowrap;color:var(--muted);margin:0 5px}
+.project-files button.pf-add,.project-files button.pf-delete{flex:none;width:30px;height:30px;padding:0;border-radius:7px;color:#42655e}
+.project-files button.pf-add{font:22px/1 "DM Sans",sans-serif}
+.project-files button.pf-add:hover{background:var(--tint);color:var(--accent)}
+.project-files button.pf-delete:hover:not(:disabled){background:#fff0f0;color:#b6212d}
+.project-files button.pf-delete svg{width:16px;height:16px}
+.pf-dialog{font:14px/1.5 "DM Sans","Segoe UI",sans-serif;width:min(420px,94vw);text-align:left}
+.pf-dialog h2{margin:0 0 18px;font-size:22px}
+.pf-dialog label{display:block;font-weight:550}
+.pf-dialog input:not([type=checkbox]){margin:6px 0 12px;font-family:ui-monospace,Consolas,monospace}
+.pf-dialog .pf-link,.pf-dialog form>div{display:flex;gap:9px;align-items:center}
+.pf-dialog .pf-link:has(input:disabled){color:var(--muted)}
+.pf-dialog form>div{margin-top:18px;justify-content:flex-end}
+.pf-dialog form button{font-size:14px;min-height:36px;padding:8px 14px}
+.pf-dialog .pf-warning{color:#a9212a;overflow-wrap:anywhere}
+@container (max-width:280px){.pf-count{display:none}}
+@media(max-width:480px){.editor-head:has(.project-files:not([hidden])){padding-inline:8px;gap:5px}.project-files{gap:2px}}

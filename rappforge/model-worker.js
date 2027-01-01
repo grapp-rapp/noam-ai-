@@ -10,7 +10,7 @@ const progress=p=>{
  else if(p.status==='done')report('progress',{stage:'initialize',message:'File downloaded · preparing model runtime…'});
  else if(p.status==='ready')report('progress',{stage:'initialize',message:'Files ready · initializing inference session…'});
 };
-async function runModel(messages,maxTokens,stream=false,choices=null,code=false,syntax=null){
+async function runModel(messages,maxTokens,stream=false,choices=null,code=false,syntax=null,raw=false){
  let streamed='',last=0;
  const options={max_new_tokens:maxTokens,do_sample:false,return_full_text:false};
  // Traverse the token trie for each expression in sequence. Every valid
@@ -63,6 +63,7 @@ async function runModel(messages,maxTokens,stream=false,choices=null,code=false,
  if(stream)options.streamer=new library.TextStreamer(generator.tokenizer,{skip_prompt:true,skip_special_tokens:true,callback_function:chunk=>{
    streamed+=chunk;
    // No need to spend tokens on prose or repeated copies after a complete file.
+   if(raw&&/\n\}|```/.test(streamed))stopper?.interrupt();
    if(code&&/<\/html\s*>/i.test(streamed))stopper?.interrupt();
    let now=Date.now();if(now-last>220){last=now;report('generating',{chars:streamed.length,text:streamed.slice(-12000)})}
  }});
@@ -100,7 +101,7 @@ self.onmessage=async({data})=>{
   else if(data.type==='generate'){
    if(!generator||!active)throw Error('Activate a model first.');
    report('generating',{chars:0,text:''});
-   let text=await runModel(data.messages,Math.min(3072,data.maxTokens||256),!data.choices?.length,data.choices,data.code===true,data.syntax);
+   let text=await runModel(data.raw||data.messages,Math.min(3072,data.maxTokens||256),!data.choices?.length,data.choices,data.code===true,data.syntax,!!data.raw);
    if(cancelled){report('cancelled');return}
    if(typeof text!=='string'||!text.trim())throw Error('The model produced no text.');
    if(data.choices?.length&&!data.choices.map(String).includes(text.trim()))throw Error('Model returned an invalid design choice.');

@@ -112,7 +112,7 @@ export class GGUFEngine {
   const weights=data.file||saved||await this.download(signal,adapter?'webgpu':'wasm');
   signal.throwIfAborted();
   // Overlap an optional first-time write with initialization on the worker.
-  const storage=data.file?'file':saved?'cached':data.remember?saveWeights(weights,signal):'temporary';
+  const storage=data.savedId?'cached':data.file?'file':saved?'cached':data.remember?saveWeights(weights,signal):'temporary';
   // Reuse downloaded bytes when the graphics adapter fails initialization.
   const tryDevice=async(device)=>{
    const gpu=device==='webgpu';
@@ -123,9 +123,9 @@ export class GGUFEngine {
    await runtime.loadModel([weights],{n_ctx:4096,n_parallel:1,n_batch:128,n_ubatch:128,n_threads:threads,n_gpu_layers:gpu?9999:0,warmup:false});
    signal.throwIfAborted();
    this.emit('progress',{stage:'warmup',device,message:'Checking local inference…'});
-   await checkInference(runtime,signal,!!data.file);
+   await checkInference(runtime,signal,!!data.file&&!data.savedId);
    signal.throwIfAborted();
-   return {id:'balanced',device,storage:await storage,dtype:data.file?'Local GGUF':'GGUF Q2_K',threads:runtime.isMultithread()?runtime.getNumThreads():1};
+   return {id:'balanced',device,storage:await storage,dtype:data.savedId==='tiny'?'GGUF Q8_0':data.file&&!data.savedId?'Local GGUF':'GGUF Q2_K',threads:runtime.isMultithread()?runtime.getNumThreads():1};
   };
   try{return await tryDevice(adapter?'webgpu':'wasm')}
   catch(e){
@@ -158,13 +158,15 @@ export class GGUFEngine {
    const cancel=()=>endOfFile.abort();
    signal.addEventListener('abort',cancel,{once:true});
    try{
-    const stream=await this.runtime.createChatCompletion({...options,abortSignal:endOfFile.signal,stream:true,return_progress:true,temperature:0.1});
+    const common={...options,abortSignal:endOfFile.signal,stream:true,return_progress:true,temperature:data.raw?0:0.1};
+    const stream=data.raw?await this.runtime.createCompletion({...common,messages:undefined,prompt:data.raw}):await this.runtime.createChatCompletion(common);
     for await(const event of stream){
      if(endOfFile.signal.aborted)continue;
-     const content=event?.choices?.[0]?.delta?.content;
+     const content=data.raw?event?.choices?.[0]?.text:event?.choices?.[0]?.delta?.content;
      if(typeof content==='string')text+=content;
      const now=Date.now();
      if(now-last>220){last=now;this.emit('generating',{chars:text.length,text:text.slice(-12000),progress:event?.prompt_progress})}
+     if(data.raw&&/\n\}|```/.test(text))endOfFile.abort();
      if(data.code&&/<\/html\s*>/i.test(text))endOfFile.abort();
     }
    }catch(e){

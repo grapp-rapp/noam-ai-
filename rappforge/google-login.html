@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>Sign in with Google · RappForge AI</title>
+<link rel="icon" href="./icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="./style.css?v=16">
+<link rel="stylesheet" href="./google-signin.css?v=16">
+</head>
+<body class="google-page">
+<main class="google-card">
+  <a href="/" class="brand"><img src="./icon.svg" width="36" height="36" alt="">RappForge<span>AI</span></a>
+  <h1>Sign in with Google</h1>
+  <p>Your Google account gets a separate workspace. For projects saved under a RappForge username, sign in with that username.</p>
+  <div id="googleButton"></div>
+  <p id="googleStatus" role="status" aria-live="polite">Connecting to Google…</p>
+  <button id="googleRetry" class="outline" type="button" hidden>Try again</button>
+  <noscript><p>Turn on JavaScript to sign in.</p></noscript>
+  <a class="google-back" href="/">← Back to RappForge</a>
+</main>
+<script type="module" src="./google-signin.mjs?v=16"></script>
+</body>
+</html>

@@ -1,6 +1,7 @@
 /* Server-only authentication. No secrets or account records are included in source. */
 import {createHmac,randomBytes,randomUUID,scrypt,timingSafeEqual} from 'node:crypto';
 import {promisify} from 'node:util';
+import {googleEnabled,verifyGoogle,googleChallenge,readChallenge,googleIdentity} from './google-auth.mjs';
 const derive=promisify(scrypt), cookieName='__Host-rappforge-session', week=7*86400000;
 const hashOptions={N:131072,r:8,p:1,maxmem:192*1024*1024};
 const norm=v=>typeof v==='string'?v.trim().toLowerCase():'';
@@ -11,13 +12,15 @@ const readCookie=header=>String(header||'').split(';').map(v=>v.trim()).find(v=>
 const cookie=(token='',maxAge=0)=>cookieName+'='+token+'; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age='+maxAge;
 const response=(status,data,headers={})=>({status,data,headers:{'Cache-Control':'no-store','Content-Type':'application/json; charset=utf-8','X-Content-Type-Options':'nosniff',...headers}});
 class HttpError extends Error {constructor(status,message){super(message);this.status=status}}
-export function createAuth({store,secret,origin='https://rappforge-game-lab.vercel.app',now=Date.now,hashCost=hashOptions}){
+export function createAuth({store,secret,origin='https://rappforge-game-lab.vercel.app',now=Date.now,hashCost=hashOptions,googleClientId='',verifyGoogleToken=verifyGoogle}){
  if(typeof secret!=='string'||secret.length<64)throw Error('Authentication configuration unavailable');
  const mac=(kind,value)=>createHmac('sha256',secret).update(kind+'\0'+value).digest('hex');
+ const google=googleEnabled(googleClientId)?{mac,origin,clientId:googleClientId,now}:null;
+ const googlePath=key=>'auth/v1/google/'+key+'.json';
  const accountPath=name=>'auth/v1/accounts/'+mac('account',name)+'.json';
  const sessionPath=token=>'auth/v1/sessions/'+mac('session',token)+'.json';
  const ratePath=(kind,value)=>'auth/v1/rates/'+mac(kind,value)+'.json';
- const publicUser=a=>({id:a.id,username:a.username});
+ const publicUser=a=>({id:a.id,username:a.username,...(a.provider==='google'?{provider:'google'}:{})});
  async function passwordHash(password,salt){let peppered=createHmac('sha256',secret).update('password\0'+password).digest();return (await derive(peppered,Buffer.from(salt,'hex'),64,hashCost)).toString('hex')}
  async function verifyPassword(password,a){const actual=Buffer.from(await passwordHash(password,a?.salt||'0'.repeat(32)),'hex'),expected=Buffer.from(a?.hash||'0'.repeat(128),'hex');return actual.length===expected.length&&timingSafeEqual(actual,expected)&&!!a}
  async function limit(kind,value,max,ms){
@@ -33,23 +36,69 @@ export function createAuth({store,secret,origin='https://rappforge-game-lab.verc
   }
   throw new HttpError(503,'Please retry in a moment.');
  }
- async function createSession(account){let token=randomBytes(32).toString('base64url'),session={id:account.id,username:account.username,expires:now()+week};let ok=await store.write(sessionPath(token),session,{create:true,ttlDays:7});if(!ok)throw new HttpError(503,'Could not start a session. Please sign in again.');return response(200,{user:publicUser(account)},{'Set-Cookie':cookie(token,604800)})}
+ async function createSession(account){
+  const token=randomBytes(32).toString('base64url');
+  const identity=account.provider==='google'?{provider:'google',googleKey:account.googleKey,authenticatedAt:now()}:{username:account.username};
+  const session={id:account.id,...identity,expires:now()+week};
+  if(!await store.write(sessionPath(token),session,{create:true,ttlDays:7}))throw new HttpError(503,'Could not start a session. Please sign in again.');
+  return response(200,{user:publicUser(account)},{'Set-Cookie':cookie(token,604800)});
+ }
  async function getSession(header){
-  let token=readCookie(header);if(!tokenValid(token))return null;
-  let p=sessionPath(token),v=await store.read(p);if(!v||v.data.expires<=now()||!validName(v.data.username))return null;
-  let a=await store.read(accountPath(v.data.username));if(!a||a.data.id!==v.data.id)return null;
-  return {token,path:p,account:a.data};
+  const token=readCookie(header);if(!tokenValid(token))return null;
+  const p=sessionPath(token),v=await store.read(p);
+  if(!v||v.data.expires<=now())return null;
+  let accountFile;
+  if(v.data.provider==='google'){
+   if(!/^[0-9a-f]{64}$/.test(v.data.googleKey))return null;
+   accountFile=googlePath(v.data.googleKey);
+  }else{
+   if(!validName(v.data.username))return null;
+   accountFile=accountPath(v.data.username);
+  }
+  const a=await store.read(accountFile);
+  if(!a||a.data.id!==v.data.id||a.data.provider!==v.data.provider)return null;
+  return {token,path:p,account:a.data,accountFile,authenticatedAt:v.data.authenticatedAt};
+ }
+ async function googleLogin(credential,ip,header){
+  if(!google)return response(503,{error:'Google sign-in is not configured. Use a RappForge username or continue as a guest.'});
+  const denied=()=>response(401,{error:'Google sign-in could not be verified. Reload and try again.'});
+  const nonce=readChallenge(google,header);
+  if(!nonce||typeof credential!=='string'||!/^[-_A-Za-z0-9]+\.[-_A-Za-z0-9]+\.[-_A-Za-z0-9]+$/.test(credential))return denied();
+  await limit('google-ip',String(ip).slice(0,128),20,900000);
+  let payload;
+  try{payload=await verifyGoogleToken({credential,clientId:google.clientId})}
+  catch{return denied()}
+  const identity=googleIdentity(google,payload,nonce);
+  if(!identity)return denied();
+  // Atomic create consumes a signed challenge once, even on concurrent POSTs.
+  const used='auth/v1/google-nonces/'+mac('google-nonce',nonce)+'.json';
+  if(!await store.write(used,{used:now()},{create:true,ttlDays:1}))return denied();
+  const path=googlePath(identity.key);
+  let record=await store.read(path);
+  if(!record){
+   const account={id:randomUUID(),provider:'google',googleKey:identity.key,username:identity.username,created:now()};
+   if(await store.write(path,account,{create:true}))return createSession(account);
+   record=await store.read(path);
+  }
+  if(record?.data.provider!=='google'||record.data.googleKey!==identity.key)throw new HttpError(503,'Could not open your Google account. Please retry.');
+  return createSession(record.data);
  }
  async function handle({method,headers={},body={},ip='unknown'}){
   try{
    method=String(method).toUpperCase();
-   if(method==='GET'){let session=await getSession(headers.cookie);return response(200,{user:session?publicUser(session.account):null})}
+   if(method==='GET'){
+    const session=await getSession(headers.cookie),user=session?publicUser(session.account):null;
+    if(!google||user||headers.origin&&headers.origin!==origin||headers['sec-fetch-site']&&headers['sec-fetch-site']!=='same-origin')return response(200,{user});
+    const challenge=googleChallenge(google);
+    return response(200,{user,googleClientId:google.clientId,googleNonce:challenge.nonce},{'Set-Cookie':challenge.cookie});
+   }
    if(method!=='POST')return response(405,{error:'Method not allowed'},{Allow:'GET, POST'});
    if(headers.origin!==origin||headers['sec-fetch-site']&&headers['sec-fetch-site']!=='same-origin')return response(403,{error:'Request origin not allowed'});
    if(!String(headers['content-type']||'').startsWith('application/json'))return response(415,{error:'Expected JSON'});
    if(typeof body==='string'){if(body.length>4096)return response(413,{error:'Request too large'});try{body=JSON.parse(body)}catch{return response(400,{error:'Invalid request'})}}
    if(!body||typeof body!=='object'||Array.isArray(body)||JSON.stringify(body).length>4096)return response(400,{error:'Invalid request'});
    const action=body.action;
+   if(action==='google')return await googleLogin(body.credential,ip,headers.cookie);
    if(action==='logout'){
     const session=await getSession(headers.cookie);
     if(session&&headers['x-rappforge-account']&&headers['x-rappforge-account']!==session.account.id)return response(403,{error:'Your signed-in account changed. Reload this tab.'});
@@ -59,10 +108,16 @@ export function createAuth({store,secret,origin='https://rappforge-game-lab.verc
    if(action==='delete'){
     const session=await getSession(headers.cookie);if(!session)return response(401,{error:'Sign in first'});
     if(headers['x-rappforge-account']&&headers['x-rappforge-account']!==session.account.id)return response(403,{error:'Your signed-in account changed. Reload this tab.'});
-    if(!validPassword(body.password))return response(400,{error:'Enter your current password'});
-    await limit('delete',session.account.id,5,900000);
-    if(!await verifyPassword(body.password,session.account))return response(401,{error:'Password is incorrect'});
-    await store.remove('workspace/v1/'+session.account.id+'.json');await store.remove(accountPath(session.account.username));await store.remove(session.path);
+    if(session.account.provider==='google'){
+     if(body.password!=='DELETE')return response(400,{error:'Type DELETE to confirm account deletion.'});
+     const age=now()-session.authenticatedAt;
+     if(!Number.isFinite(age)||age<0||age>300000)return response(401,{error:'For security, sign out and sign in with Google again. Then delete your account within five minutes.'});
+    }else{
+     if(!validPassword(body.password))return response(400,{error:'Enter your current password'});
+     await limit('delete',session.account.id,5,900000);
+     if(!await verifyPassword(body.password,session.account))return response(401,{error:'Password is incorrect'});
+    }
+    await store.remove('workspace/v1/'+session.account.id+'.json');await store.remove(session.accountFile);await store.remove(session.path);
     return response(200,{user:null},{'Set-Cookie':cookie()});
    }
    if(!['signup','login'].includes(action))return response(400,{error:'Unknown action'});

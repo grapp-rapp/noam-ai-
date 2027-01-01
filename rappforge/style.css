@@ -349,3 +349,17 @@ dialog::backdrop{background:#12231f52;backdrop-filter:blur(3px)}
 #rememberBox{margin:8px 0}
 #rememberModel{accent-color:var(--accent);vertical-align:middle}
 @media(max-width:480px){.game-choices{gap:11px}.game-choices a,.game-choices button{font-size:12px}.sample-head{font-size:13px}}
+.creator{color:var(--muted);font-size:12px;display:block;margin:9px}
+.notice-ai{text-align:center;color:var(--muted);font-size:12px;margin:8px 0 0}
+#bothSetup{display:flex;justify-content:space-between;gap:12px;font-size:14px;align-items:center;margin:0 0 13px;padding:12px;background:#eef8f5;border-radius:14px}
+#bothSetup small,.brief-grid small{display:block;font-size:12px;color:var(--muted);font-weight:400;margin-top:4px}
+#bothSetup button{flex-shrink:0;background:white}
+#localSetup{padding:15px;background:#f4f9f8;border-radius:14px;margin-top:12px}
+#localSetup a{color:var(--accent);font-size:14px;font-weight:650}
+#localSetup label{margin-top:12px}
+.brief-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.brief-grid button{border:1px solid #dfe7e5;border-radius:16px;padding:16px;display:flex;align-items:center;gap:14px;text-align:left;font-weight:610;font-size:15px}
+.brief-grid button:hover{background:#f7faf9;border-color:#87bcac}
+.brief-grid i{width:52px;height:52px;border-radius:13px;display:grid;place-items:center;background:radial-gradient(ellipse at 55% 60%,#835c56,#27194d 78%);font:30px Arial;color:#ffe5a3;text-shadow:0 0 12px #ffd785}
+.brief-grid button+button i{background:radial-gradient(ellipse at 50% 30%,#254788,#17163d 83%);text-shadow:0 0 11px #c2fcff;color:#cfffef}
+@media(max-width:560px){.brief-grid{gap:7px}.brief-grid button{padding:10px;gap:7px;font-size:13px}.brief-grid i{width:31px;height:35px;font-size:20px;flex-shrink:0}.brief-grid small{font-size:11px}.notice-ai{font-size:11px}#bothSetup{padding:9px}#bothSetup button{font-size:12px;padding:7px}.creator{margin:4px}}

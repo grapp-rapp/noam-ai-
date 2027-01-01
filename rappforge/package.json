@@ -1,12 +1,13 @@
 {
   "name": "rappforge-game-lab",
-  "version": "6.1.0",
+  "version": "7.0.0",
   "private": true,
   "type": "module",
   "dependencies": {
-    "@vercel/blob": "3.0.1"
+    "@vercel/blob": "3.0.1",
+    "google-auth-library": "11.4.1"
   },
   "scripts": {
-    "test": "node test-engine.mjs && node test-publishing.mjs && node test-worker.mjs && node test-auth.mjs && node test-fast.mjs && node test-gguf-cache.mjs && node test-patch.mjs && node test-flight.mjs"
+    "test": "node test-engine.mjs && node test-publishing.mjs && node test-worker.mjs && node test-auth.mjs && node test-fast.mjs && node test-gguf-cache.mjs && node test-patch.mjs && node test-flight.mjs && node test-google.mjs && node test-project-files.mjs && node test-project-gen.mjs && node test-native.mjs && node test-model-shelf.mjs"
   }
 }
